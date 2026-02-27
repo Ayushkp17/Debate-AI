@@ -1,0 +1,7 @@
+{
+    "site_package_search_strategy": "pep503",
+    "source_paths": ["."],
+    "search_path": ["."],
+    "exclude": [".venv", "**/__pycache__"],
+    "site_roots": [".venv/Lib/site-packages"]
+}

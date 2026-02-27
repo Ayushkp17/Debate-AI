@@ -1,0 +1,24 @@
+{
+    "include": [
+        "."
+    ],
+    "exclude": [
+        ".venv",
+        "**/__pycache__",
+        "data"
+    ],
+    "venvPath": ".",
+    "venv": ".venv",
+    "pythonVersion": "3.11",
+    "executionEnvironments": [
+        {
+            "root": ".",
+            "extraPaths": [
+                "."
+            ]
+        }
+    ],
+    "typeCheckingMode": "basic",
+    "reportMissingImports": "warning",
+    "reportPrivateImportUsage": "none"
+}

@@ -1,0 +1,203 @@
+"""
+Debate manager — runs multi-round debates across all agents,
+sends results to Codex for review, and produces a consensus.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Sequence
+from typing import Any
+
+from agents.base_agent import AgentResponse, BaseAgent, BugReport
+from agents.codex_agent import CodexAgent
+from core.consensus import build_consensus_prompt
+from config.settings import get_settings
+
+logger = logging.getLogger(__name__)
+
+
+class DebateManager:
+    """
+    Orchestrates multi-round debates between AI agents.
+
+    Flow:
+        1.  All agents respond to the question concurrently.
+        2.  Each agent sees the others' responses and refines.
+        3.  Repeat for N rounds.
+        4.  Codex reviews the consolidated answer.
+        5.  If bugs found → one refinement round with bug report.
+        6.  Final consensus is returned.
+    """
+
+    def __init__(
+        self,
+        agents: Sequence[BaseAgent],
+        codex: CodexAgent | None = None,
+        synthesiser: BaseAgent | None = None,
+    ):
+        self.agents = agents
+        self.codex = codex
+        # Use the first agent as the synthesiser if none specified
+        self.synthesiser = synthesiser or (agents[0] if agents else None)
+        self._settings = get_settings()
+
+    async def run_debate(
+        self,
+        question: str,
+        memory_context: str = "",
+        rounds: int | None = None,
+    ) -> dict[str, Any]:
+        """
+        Run a full debate cycle.
+
+        Returns a dict with:
+            answer:        The final consensus answer.
+            all_responses: Every AgentResponse from every round.
+            bug_report:    The Codex BugReport (or None).
+            rounds_run:    Number of debate rounds executed.
+        """
+        num_rounds = rounds or self._settings.debate_rounds
+        all_responses: list[AgentResponse] = []
+
+        # Prepend memory context to the question if available
+        full_question = question
+        if memory_context:
+            full_question = (
+                f"[Previous conversation context]\n{memory_context}\n\n"
+                f"[Current question]\n{question}"
+            )
+
+        # ── Debate rounds ────────────────────────────────────────────
+        prev_round_responses: list[AgentResponse] = []
+
+        for round_num in range(num_rounds):
+            logger.info(f"═══ Debate Round {round_num + 1}/{num_rounds} ═══")
+
+            # All agents respond concurrently
+            tasks = [
+                agent.generate(
+                    prompt=full_question,
+                    context=prev_round_responses if round_num > 0 else None,
+                    round_number=round_num,
+                )
+                for agent in self.agents
+            ]
+
+            round_responses = await asyncio.gather(*tasks)
+            all_responses.extend(round_responses)
+            prev_round_responses = list(round_responses)
+
+            # Log results
+            for resp in round_responses:
+                status = "✓" if not resp.is_error else f"✗ {resp.error}"
+                logger.info(f"  [{resp.agent_name}] {status}")
+
+        # ── Codex bug check (skip if Codex unavailable) ──────────────────
+        preliminary = self._build_preliminary_answer(all_responses)
+        bug_report: BugReport | None = None
+
+        if self.codex:
+            bug_report = await self.codex.review(preliminary, question)
+
+            logger.info(
+                f"═══ Codex Review: bugs={bug_report.has_bugs}, "
+                f"severity={bug_report.severity} ═══"
+            )
+
+            # ── Bug-fix round (if needed) ────────────────────────────
+            if bug_report.has_bugs and bug_report.severity in ("medium", "high", "critical"):
+                logger.info("═══ Running bug-fix round ═══")
+                bug_context = self._format_bug_report(bug_report)
+
+                fix_tasks = [
+                    agent.generate(
+                        prompt=(
+                            f"{full_question}\n\n"
+                            f"## Bug Report from Codex\n{bug_context}\n\n"
+                            f"Please fix the issues identified above in your response."
+                        ),
+                        context=prev_round_responses,
+                        round_number=num_rounds,
+                    )
+                    for agent in self.agents
+                ]
+
+                fix_responses = await asyncio.gather(*fix_tasks)
+                all_responses.extend(fix_responses)
+                prev_round_responses = list(fix_responses)
+                num_rounds += 1
+        else:
+            logger.info("═══ Codex unavailable — skipping bug review ═══")
+
+        # ── Final consensus ──────────────────────────────────────────
+        answer = ""
+
+        # Try synthesiser first
+        if self.synthesiser:
+            consensus_prompt = build_consensus_prompt(
+                question=question,
+                all_responses=all_responses,
+                bug_summary=bug_report.summary if bug_report and bug_report.has_bugs else None,
+            )
+            final = await self.synthesiser.generate(
+                prompt=consensus_prompt,
+                round_number=-1,
+            )
+            if not final.is_error and final.content.strip():
+                answer = final.content
+
+        # Fallback 1: use the preliminary (combined) answer
+        if not answer.strip():
+            answer = preliminary
+            logger.info("Synthesis empty — using preliminary answer")
+
+        # Fallback 2: use the best individual agent response
+        if not answer.strip():
+            successful = [r for r in all_responses if not r.is_error and r.content.strip()]
+            if successful:
+                # Pick the longest successful response (likely most thorough)
+                best = max(successful, key=lambda r: len(r.content))
+                answer = best.content
+                logger.info(f"Preliminary empty — using best response from {best.agent_name}")
+
+        # Fallback 3: hard error message
+        if not answer.strip():
+            answer = (
+                "All agents failed to produce a response. "
+                "Please check your API keys and try again."
+            )
+
+        return {
+            "answer": answer,
+            "all_responses": all_responses,
+            "bug_report": bug_report,
+            "rounds_run": num_rounds,
+        }
+
+    # ── Helpers ───────────────────────────────────────────────────────
+
+    @staticmethod
+    def _build_preliminary_answer(responses: list[AgentResponse]) -> str:
+        """Combine the latest round's responses into a single text for review."""
+        if not responses:
+            return ""
+        max_round = max(r.round_number for r in responses)
+        latest = [r for r in responses if r.round_number == max_round and not r.is_error]
+        parts = [f"[{r.agent_name}]\n{r.content}" for r in latest]
+        return "\n\n---\n\n".join(parts)
+
+    @staticmethod
+    def _format_bug_report(report: BugReport) -> str:
+        """Format a BugReport into human-readable text."""
+        lines = [f"Severity: {report.severity}", f"Summary: {report.summary}", ""]
+        for i, bug in enumerate(report.bugs, 1):
+            lines.append(f"{i}. [{bug.get('type', 'unknown')}] {bug.get('description', '')}")
+            if bug.get("location"):
+                lines.append(f"   Location: {bug['location']}")
+        if report.suggestions:
+            lines.append("\nSuggestions:")
+            for s in report.suggestions:
+                lines.append(f"  • {s}")
+        return "\n".join(lines)
