@@ -15,6 +15,8 @@ from typing import Any
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 # Ensure project root is on path
@@ -55,7 +57,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -133,3 +135,17 @@ async def health():
         "agents": settings.get_available_agents(),
         "debate_rounds": settings.debate_rounds,
     }
+
+
+# ── Root redirect + static files ────────────────────────────────────
+
+@app.get("/")
+async def root():
+    """Redirect root to the web UI."""
+    return RedirectResponse(url="/web/index.html")
+
+
+# Mount static files LAST (so API routes take priority)
+_web_dir = Path(__file__).resolve().parent / "web"
+if _web_dir.is_dir():
+    app.mount("/web", StaticFiles(directory=str(_web_dir)), name="web")
