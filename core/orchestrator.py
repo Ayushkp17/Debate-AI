@@ -99,6 +99,8 @@ class Orchestrator:
         self,
         question: str,
         session_id: str | None = None,
+        user_id: str | None = None,
+        project_id: str | None = None,
     ) -> dict[str, Any]:
         """
         Submit a question for multi-agent debate.
@@ -120,7 +122,9 @@ class Orchestrator:
         # ── Session management ───────────────────────────────────────
         if not session_id:
             session_id = await self._store.create_session(
-                title=question[:80] + ("..." if len(question) > 80 else "")
+                title=question[:80] + ("..." if len(question) > 80 else ""),
+                user_id=user_id,
+                project_id=project_id,
             )
 
         # Save the user message
@@ -186,13 +190,17 @@ class Orchestrator:
             "debug": debug_info,
         }
 
-    async def get_sessions(self) -> list[dict[str, str]]:
-        """List all conversation sessions."""
-        return await self._store.list_sessions()
+    async def get_sessions(self, user_id: str | None = None) -> list[dict[str, str]]:
+        """List conversation sessions for a user."""
+        return await self._store.list_sessions(user_id=user_id)
 
     async def get_history(self, session_id: str) -> list[dict[str, Any]]:
         """Get conversation history for a session."""
         return await self._store.get_history(session_id)
+
+    async def get_session_owner(self, session_id: str) -> str | None:
+        """Get the user who owns a session."""
+        return await self._store.get_session_owner(session_id)
 
     async def clear_session(self, session_id: str) -> None:
         """Delete a session and all its data."""

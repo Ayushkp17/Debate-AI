@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     # ── Security ─────────────────────────────────────────────────────
     encryption_key: str = Field(default="", description="Fernet encryption key for data at rest")
     api_secret_key: str = Field(default="", description="Secret key for API authentication")
+    jwt_secret_key: str = Field(default="super-secret-jwt-key-change-me", description="Secret key for JWT token signing")
 
     # ── Server ───────────────────────────────────────────────────────
     api_host: str = Field(default="127.0.0.1")
@@ -42,6 +43,7 @@ class Settings(BaseSettings):
 
     # ── Database ─────────────────────────────────────────────────────
     database_path: str = Field(default="data/conversations.db")
+    database_url: str = Field(default="", description="PostgreSQL connection URL")
 
     model_config = {
         "env_file": ".env",

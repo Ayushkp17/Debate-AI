@@ -4,18 +4,49 @@
 
 const API_BASE = '';  // Same origin
 
+// ── Auth State ──────────────────────────────────────────────────────
+
+function getAuthToken() {
+    return localStorage.getItem('auth_token');
+}
+
+function getAuthUser() {
+    try {
+        return JSON.parse(localStorage.getItem('auth_user') || 'null');
+    } catch { return null; }
+}
+
+function authHeaders() {
+    const token = getAuthToken();
+    return token ? { 'Authorization': `Bearer ${token}` } : {};
+}
+
+function logout() {
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
+    window.location.href = '/web/auth.html';
+}
+
 // ── State ───────────────────────────────────────────────────────────
 
 let currentSessionId = null;
+let currentProjectId = null;   // active project filter
+let currentSort = 'recent';
+let projectSort = 'recent';
 let isWaiting = false;
+let projects = [];
+let allSessions = [];
 
 // ── DOM Elements ────────────────────────────────────────────────────
 
 const sidebar = document.getElementById('sidebar');
 const sidebarOverlay = document.getElementById('sidebarOverlay');
-const menuBtn = document.getElementById('menuBtn');
+const sidebarToggle = document.getElementById('sidebarToggle');
+const sidebarSlim = document.getElementById('sidebarSlim');
+const headerLogoWrapSlim = document.getElementById('headerLogoWrapSlim');
 const newChatBtn = document.getElementById('newChatBtn');
 const sessionsList = document.getElementById('sessionsList');
+const projectsList = document.getElementById('projectsList');
 const messagesContainer = document.getElementById('messagesContainer');
 const messagesEl = document.getElementById('messages');
 const welcomeScreen = document.getElementById('welcomeScreen');
@@ -24,39 +55,461 @@ const questionInput = document.getElementById('questionInput');
 const sendBtn = document.getElementById('sendBtn');
 const headerStatus = document.getElementById('headerStatus');
 
+// ── Delete Modal Elements ───────────────────────────────────────────
+const deleteModalOverlay = document.getElementById('deleteModalOverlay');
+const deleteModalTitle = document.getElementById('deleteModalTitle');
+const deleteModalDesc = document.getElementById('deleteModalDesc');
+const deleteModalConfirm = document.getElementById('deleteModalConfirm');
+const deleteModalCancel = document.getElementById('deleteModalCancel');
+let deleteCallback = null;
+
+// ── Group Chat Elements ─────────────────────────────────────────────
+const startGroupChatBtnMenu = document.getElementById('startGroupChatBtnMenu');
+const groupChatStartModalOverlay = document.getElementById('groupChatStartModalOverlay');
+const groupChatCancelClose = document.getElementById('groupChatCancelClose');
+const groupChatCancel = document.getElementById('groupChatCancel');
+const groupChatConfirm = document.getElementById('groupChatConfirm');
+
+const groupLinkModalOverlay = document.getElementById('groupLinkModalOverlay');
+const groupLinkCancelClose = document.getElementById('groupLinkCancelClose');
+const groupLinkCancel = document.getElementById('groupLinkCancel');
+const groupLinkCopy = document.getElementById('groupLinkCopy');
+const groupLinkInput = document.getElementById('groupLinkInput');
+
 // ── Initialize ──────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
+    const token = getAuthToken();
+    if (!token) { window.location.href = '/web/auth.html'; return; }
+
+    initTheme();
+
+    fetch(`${API_BASE}/auth/me`, { headers: authHeaders() })
+        .then(res => { if (!res.ok) { logout(); return; } return res.json(); })
+        .then(user => { if (user) setupUserProfile(user); })
+        .catch(() => logout());
+
+    loadProjects();
     loadSessions();
     setupEventListeners();
     autoResizeTextarea();
 });
 
+// ── Theme ───────────────────────────────────────────────────────────
+
+function initTheme() {
+    const saved = localStorage.getItem('theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', saved);
+}
+
+function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+}
+
+function setupUserProfile(user) {
+    const userSection = document.getElementById('userProfile');
+    if (userSection) {
+        const usernameEl = userSection.querySelector('.user-name');
+        const emailEl = userSection.querySelector('.user-email');
+        const userAvatar = document.getElementById('userAvatar');
+        const userAvatarSlim = document.getElementById('userAvatarSlim');
+
+        if (userAvatar) userAvatar.textContent = user.username[0].toUpperCase();
+        if (userAvatarSlim) userAvatarSlim.textContent = user.username[0].toUpperCase();
+        if (usernameEl) usernameEl.textContent = user.username;
+        if (emailEl) emailEl.textContent = user.email;
+    }
+}
+
 function setupEventListeners() {
-    // Sidebar toggle
-    menuBtn.addEventListener('click', () => {
-        sidebar.classList.toggle('open');
-    });
-    sidebarOverlay.addEventListener('click', () => {
-        sidebar.classList.remove('open');
+    // Initialize sidebar state from storage
+    const isCollapsed = localStorage.getItem('sidebarCollapsed') === 'true';
+    if (isCollapsed) {
+        document.body.classList.add('sidebar-collapsed');
+        sidebarSlim?.classList.remove('hidden');
+    }
+
+    const toggleSidebar = () => {
+        if (window.innerWidth <= 768) {
+            // Mobile: toggle overlay
+            sidebar.classList.toggle('open');
+        } else {
+            // Desktop: toggle body class
+            const nowCollapsed = document.body.classList.toggle('sidebar-collapsed');
+            localStorage.setItem('sidebarCollapsed', nowCollapsed);
+
+            // Show/hide slim sidebar
+            if (nowCollapsed) {
+                sidebarSlim?.classList.remove('hidden');
+            } else {
+                sidebarSlim?.classList.add('hidden');
+            }
+        }
+    };
+
+    sidebarToggle?.addEventListener('click', toggleSidebar);
+    headerLogoWrapSlim?.addEventListener('click', toggleSidebar);
+    sidebarOverlay.addEventListener('click', () => sidebar.classList.remove('open'));
+
+    // Delete Modal Events
+    deleteModalCancel?.addEventListener('click', () => {
+        deleteModalOverlay.classList.add('hidden');
+        deleteCallback = null;
     });
 
-    // New chat
+    deleteModalConfirm?.addEventListener('click', async () => {
+        if (deleteCallback) {
+            await deleteCallback();
+        }
+        deleteModalOverlay.classList.add('hidden');
+        deleteCallback = null;
+    });
+
+    function showDeleteModal(title, desc, onConfirm) {
+        if (deleteModalTitle) deleteModalTitle.textContent = title;
+        if (deleteModalDesc) deleteModalDesc.textContent = desc;
+        deleteCallback = onConfirm;
+        deleteModalOverlay?.classList.remove('hidden');
+    }
+    window.showDeleteModal = showDeleteModal; // Export for global use if needed
+
+    // Group Chat Events
+    const hideGroupChatModals = () => {
+        groupChatStartModalOverlay?.classList.add('hidden');
+        groupLinkModalOverlay?.classList.add('hidden');
+    };
+
+    startGroupChatBtnMenu?.addEventListener('click', () => {
+        const optionsMenu = document.getElementById('optionsMenu');
+        if (optionsMenu) optionsMenu.classList.add('hidden');
+        groupChatStartModalOverlay?.classList.remove('hidden');
+    });
+
+    groupChatCancelClose?.addEventListener('click', hideGroupChatModals);
+    groupChatCancel?.addEventListener('click', hideGroupChatModals);
+
+    groupChatConfirm?.addEventListener('click', () => {
+        groupChatStartModalOverlay?.classList.add('hidden');
+        groupLinkModalOverlay?.classList.remove('hidden');
+    });
+
+    groupLinkCancelClose?.addEventListener('click', hideGroupChatModals);
+    groupLinkCancel?.addEventListener('click', hideGroupChatModals);
+
+    groupLinkCopy?.addEventListener('click', () => {
+        if (groupLinkInput) {
+            groupLinkInput.select();
+            document.execCommand('copy');
+        }
+
+        hideGroupChatModals();
+
+        const now = new Date();
+        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        const noticeHTML = `
+            <div class="group-chat-notice">
+                <div class="group-chat-time">Today ${timeString}</div>
+                <div>You started the group chat with a group link.</div>
+                <div>Your personal AI memory is never used in group chats.</div>
+                <button class="invite-btn" onclick="document.getElementById('groupLinkModalOverlay').classList.remove('hidden')">Invite with link</button>
+            </div>
+        `;
+
+        if (messagesEl && messagesContainer) {
+            messagesEl.insertAdjacentHTML('beforeend', noticeHTML);
+            messagesContainer.scrollTo({ top: messagesContainer.scrollHeight, behavior: 'smooth' });
+        }
+    });
+
+    const groupLinkOptionsBtn = document.getElementById('groupLinkOptionsBtn');
+    const groupLinkDropdown = document.getElementById('groupLinkDropdown');
+    const resetLinkBtn = document.getElementById('resetLinkBtn');
+    const deleteLinkBtn = document.getElementById('deleteLinkBtn');
+
+    groupLinkOptionsBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        groupLinkDropdown?.classList.toggle('hidden');
+    });
+
+    // Close dropdown on outside click
+    document.addEventListener('click', (e) => {
+        if (!groupLinkOptionsBtn?.contains(e.target) && !groupLinkDropdown?.contains(e.target)) {
+            groupLinkDropdown?.classList.add('hidden');
+        }
+    });
+
+    resetLinkBtn?.addEventListener('click', () => {
+        if (groupLinkInput) {
+            groupLinkInput.value = 'https://debate.ai/gg/' + Math.random().toString(36).substr(2, 16);
+        }
+        groupLinkDropdown?.classList.add('hidden');
+    });
+
+    deleteLinkBtn?.addEventListener('click', () => {
+        if (groupLinkInput) {
+            groupLinkInput.value = '';
+        }
+        hideGroupChatModals();
+        groupLinkDropdown?.classList.add('hidden');
+    });
+
+
+    // Sidebar Section Toggles
+    const projectsHeader = document.getElementById('projectsHeader');
+    const chatsHeader = document.getElementById('chatsHeader');
+    const projectsList = document.getElementById('projectsList');
+    const sessionsList = document.getElementById('sessionsList');
+    const sidebarControls = document.getElementById('sidebarControls');
+
+    // Initialize states from storage
+    const projectsCollapsed = localStorage.getItem('projectsCollapsed') === 'true';
+    const chatsCollapsed = localStorage.getItem('chatsCollapsed') === 'true';
+
+    if (projectsCollapsed) {
+        projectsHeader?.classList.add('collapsed');
+        projectsList?.classList.add('collapsed-content');
+        sidebarControls?.classList.add('collapsed-content');
+    }
+    if (chatsCollapsed) {
+        chatsHeader?.classList.add('collapsed');
+        sessionsList?.classList.add('collapsed-content');
+    }
+
+    projectsHeader?.addEventListener('click', () => {
+        const isCollapsed = projectsHeader.classList.toggle('collapsed');
+        projectsList?.classList.toggle('collapsed-content', isCollapsed);
+        sidebarControls?.classList.toggle('collapsed-content', isCollapsed);
+        localStorage.setItem('projectsCollapsed', isCollapsed);
+    });
+
+    chatsHeader?.addEventListener('click', () => {
+        const isCollapsed = chatsHeader.classList.toggle('collapsed');
+        sessionsList?.classList.toggle('collapsed-content', isCollapsed);
+        localStorage.setItem('chatsCollapsed', isCollapsed);
+    });
+
+    // Slim Sidebar Shortcuts
+    document.getElementById('slimNewChat')?.addEventListener('click', () => {
+        toggleSidebar(); // Open sidebar
+        startNewChat();
+    });
+    document.getElementById('slimSearch')?.addEventListener('click', () => {
+        // Open search modal even if sidebar collapsed
+        document.getElementById('searchBtn')?.click();
+    });
+    document.getElementById('slimProjects')?.addEventListener('click', () => {
+        toggleSidebar();
+        // Maybe scroll to projects or just opening is enough
+    });
+
     newChatBtn.addEventListener('click', startNewChat);
-
-    // Form submit
     inputForm.addEventListener('submit', handleSubmit);
 
-    // Textarea keyboard
     questionInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             inputForm.dispatchEvent(new Event('submit'));
         }
     });
-
-    // Auto-resize textarea
     questionInput.addEventListener('input', autoResizeTextarea);
+
+    // Logout + Theme
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+    document.getElementById('themeToggle')?.addEventListener('click', toggleTheme);
+
+    // ── Sort dropdown ────────────────────────────────────────────
+    const sortTrigger = document.getElementById('sortTrigger');
+    const sortMenu = document.getElementById('sortMenu');
+    if (sortTrigger && sortMenu) {
+        sortTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sortMenu.classList.toggle('hidden');
+        });
+        sortMenu.querySelectorAll('.sort-option').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const sort = btn.dataset.sort;
+                currentSort = sort;
+                document.getElementById('sortLabel').textContent =
+                    sort === 'recent' ? 'Recent' : sort === 'oldest' ? 'Oldest' : 'A-Z';
+                sortMenu.querySelectorAll('.sort-option').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                sortMenu.classList.add('hidden');
+                loadSessions();
+            });
+        });
+        document.addEventListener('click', () => sortMenu.classList.add('hidden'));
+    }
+
+    // ── Header Options Dropdown ───────────────────────────────────
+    const optionsBtn = document.getElementById('optionsBtn');
+    const optionsMenu = document.getElementById('optionsMenu');
+    const headerDeleteBtn = document.getElementById('headerDeleteBtn');
+
+    if (optionsBtn && optionsMenu) {
+        optionsBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            optionsMenu.classList.toggle('hidden');
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!optionsMenu.contains(e.target)) {
+                optionsMenu.classList.add('hidden');
+            }
+        });
+
+        headerDeleteBtn?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            optionsMenu.classList.add('hidden');
+            if (currentSessionId) {
+                deleteSession(currentSessionId);
+            }
+        });
+    }
+
+    // ── Project modal ────────────────────────────────────────────
+    document.getElementById('createProjectBtn')?.addEventListener('click', () => openProjectModal());
+
+    // ── Search Modal ────────────────────────────────────
+    const searchBtn = document.getElementById('searchBtn');
+    const searchModalOverlay = document.getElementById('searchModalOverlay');
+    const searchInput = document.getElementById('searchInput');
+    const searchModalClose = document.getElementById('searchModalClose');
+    const searchResults = document.getElementById('searchResults');
+
+    function closeSearchModal() {
+        searchModalOverlay.classList.add('hidden');
+        searchInput.value = '';
+    }
+
+    searchBtn?.addEventListener('click', () => {
+        searchModalOverlay.classList.remove('hidden');
+        searchInput.value = '';
+        searchResults.innerHTML = '';
+        setTimeout(() => searchInput.focus(), 50);
+    });
+
+    searchModalClose?.addEventListener('click', closeSearchModal);
+
+    searchModalOverlay?.addEventListener('click', (e) => {
+        if (e.target === searchModalOverlay) closeSearchModal();
+    });
+
+    searchInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeSearchModal();
+    });
+
+    searchInput?.addEventListener('input', () => {
+        const query = searchInput.value.trim().toLowerCase();
+        if (!query) {
+            searchResults.innerHTML = '';
+            return;
+        }
+
+        const results = allSessions.filter(s => s.title.toLowerCase().includes(query));
+
+        // Grouping logic
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const yesterday = new Date(today);
+        yesterday.setDate(yesterday.getDate() - 1);
+
+        const groups = {
+            today: [],
+            yesterday: [],
+            previous: []
+        };
+
+        results.forEach(s => {
+            const date = new Date(s.created_at);
+            if (date >= today) groups.today.push(s);
+            else if (date >= yesterday) groups.yesterday.push(s);
+            else groups.previous.push(s);
+        });
+
+        let html = `
+            <div class="search-result-item" onclick="closeSearchModal(); startNewChat();">
+                <svg class="search-result-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+                <span class="search-result-title">New chat</span>
+            </div>
+        `;
+
+        const renderGroup = (title, items) => {
+            if (items.length === 0) return '';
+            return `
+                <div class="search-group-header">${title}</div>
+                ${items.map(s => {
+                const proj = s.project_id ? projects.find(p => p.id === s.project_id) : null;
+                const contextBadge = proj
+                    ? `<span class="search-result-badge" style="background:${proj.color}20; color:${proj.color}">${escapeHtml(proj.name)}</span>`
+                    : '';
+                return `
+                        <div class="search-result-item" onclick="openSearchResult('${s.id}')">
+                            <svg class="search-result-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+                            </svg>
+                            <span class="search-result-title">${escapeHtml(s.title)}</span>
+                            ${contextBadge}
+                        </div>
+                    `;
+            }).join('')}
+            `;
+        };
+
+        html += renderGroup('Today', groups.today);
+        html += renderGroup('Yesterday', groups.yesterday);
+        html += renderGroup('Previous', groups.previous);
+
+        if (results.length === 0 && query) {
+            searchResults.innerHTML = `<div class="search-empty">No chats match "<strong>${escapeHtml(query)}</strong>"</div>`;
+        } else {
+            searchResults.innerHTML = html;
+        }
+    });
+    document.getElementById('projectNewChatBtn')?.addEventListener('click', startNewProjectChat);
+
+    // ── Project view sort dropdown ────────────────────────────────
+    const projectSortTrigger = document.getElementById('projectSortTrigger');
+    const projectSortMenu = document.getElementById('projectSortMenu');
+    if (projectSortTrigger && projectSortMenu) {
+        projectSortTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            projectSortMenu.classList.toggle('hidden');
+        });
+        projectSortMenu.querySelectorAll('.sort-option').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                projectSort = btn.dataset.psort;
+                document.getElementById('projectSortLabel').textContent =
+                    projectSort === 'recent' ? 'Recent' : projectSort === 'oldest' ? 'Oldest' : 'A-Z';
+                projectSortMenu.querySelectorAll('.sort-option').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                projectSortMenu.classList.add('hidden');
+                if (currentProjectId) renderProjectChatList(currentProjectId);
+            });
+        });
+        // close on outside click (already handled by global listener)
+    }
+    document.getElementById('projectModalClose')?.addEventListener('click', closeProjectModal);
+    document.getElementById('projectModalCancel')?.addEventListener('click', closeProjectModal);
+    document.getElementById('projectModalOverlay')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeProjectModal();
+    });
+    document.getElementById('projectForm')?.addEventListener('submit', handleProjectSave);
+
+    // Color picker
+    document.querySelectorAll('#colorPicker .color-dot').forEach(dot => {
+        dot.addEventListener('click', () => {
+            document.querySelectorAll('#colorPicker .color-dot').forEach(d => d.classList.remove('active'));
+            dot.classList.add('active');
+        });
+    });
 }
 
 function autoResizeTextarea() {
@@ -65,28 +518,268 @@ function autoResizeTextarea() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// PROJECTS
+// ═══════════════════════════════════════════════════════════════════
+
+async function loadProjects() {
+    try {
+        const res = await fetch(`${API_BASE}/projects`, { headers: authHeaders() });
+        if (res.status === 401) { logout(); return; }
+        if (!res.ok) return;
+        projects = await res.json();
+        renderProjects();
+    } catch (err) { console.error('Load projects error:', err); }
+}
+
+function renderProjects() {
+    if (!projectsList) return;
+    if (!projects || projects.length === 0) {
+        projectsList.innerHTML = '';
+        return;
+    }
+
+    projectsList.innerHTML = projects.map(p => {
+        const sessionCount = allSessions.filter(s => s.project_id === p.id).length;
+        const isActive = currentProjectId === p.id;
+        return `
+        <div class="project-folder ${isActive ? 'active' : ''}" data-id="${p.id}">
+            <div class="project-header" onclick="showProjectView('${p.id}')">
+                <span class="project-color" style="background:${p.color}"></span>
+                <span class="project-name">${escapeHtml(p.name)}</span>
+                <span class="project-count">${sessionCount}</span>
+                <div class="project-actions">
+                    <button class="project-action-btn" onclick="event.stopPropagation(); openProjectModal('${p.id}')" title="Edit">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>
+                    <button class="project-action-btn" onclick="event.stopPropagation(); deleteProject('${p.id}')" title="Delete">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function renderProjectSessions(projectId) {
+    const projectSessions = allSessions.filter(s => s.project_id === projectId);
+    if (projectSessions.length === 0) {
+        return '<div class="project-sessions"><div class="sessions-empty">No chats yet</div></div>';
+    }
+    return `<div class="project-sessions">${projectSessions.map(s => sessionItemHTML(s)).join('')}</div>`;
+}
+
+function showProjectView(projectId) {
+    const project = projects.find(p => p.id === projectId);
+    if (!project) return;
+
+    currentProjectId = projectId;
+
+    // Update sidebar active state
+    document.querySelectorAll('.project-folder').forEach(el => {
+        el.classList.toggle('active', el.dataset.id === projectId);
+    });
+
+    // Update project view header
+    document.getElementById('projectViewTitle').textContent = project.name;
+    document.getElementById('projectViewIcon').style.color = project.color;
+    document.getElementById('projectNewChatLabel').textContent = `New chat in ${project.name}`;
+
+    // Populate chat list in project view
+    renderProjectChatList(projectId);
+
+    // Show project view, hide chat UI
+    document.getElementById('projectView').classList.remove('hidden');
+    document.getElementById('messagesContainer').classList.add('hidden');
+    document.getElementById('inputArea').classList.add('hidden');
+
+    // Reset active session so clicking "New chat" starts fresh in this project
+    currentSessionId = null;
+    sidebar.classList.remove('open');
+}
+
+function closeProjectView() {
+    currentProjectId = null;
+    document.getElementById('projectView').classList.add('hidden');
+    document.getElementById('messagesContainer').classList.remove('hidden');
+    document.getElementById('inputArea').classList.remove('hidden');
+    document.querySelectorAll('.project-folder').forEach(el => el.classList.remove('active'));
+    showWelcome(true);
+}
+
+function renderProjectChatList(projectId) {
+    const chatList = document.getElementById('projectChatList');
+    let projectSessions = allSessions.filter(s => s.project_id === projectId);
+
+    // Apply sort
+    if (projectSort === 'oldest') {
+        projectSessions.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    } else if (projectSort === 'alpha') {
+        projectSessions.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
+    }
+    // 'recent' — already sorted by updated_at DESC from server
+
+    if (projectSessions.length === 0) {
+        chatList.innerHTML = `
+            <div class="project-empty">
+                <div class="project-empty-icon">💬</div>
+                <p>No chats yet</p>
+                <span>Start a new chat in this project</span>
+            </div>`;
+        return;
+    }
+
+    chatList.innerHTML = projectSessions.map(s => `
+        <div class="project-chat-item ${s.id === currentSessionId ? 'active' : ''}"
+             onclick="openProjectChat('${s.id}')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+            </svg>
+            <span class="project-chat-title">${escapeHtml(s.title)}</span>
+            <button class="project-chat-delete" onclick="event.stopPropagation(); deleteProjectChat('${s.id}')" title="Delete">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                </svg>
+            </button>
+        </div>`).join('');
+}
+
+async function openProjectChat(sessionId) {
+    // Switch to chat view and load the session
+    document.getElementById('projectView').classList.add('hidden');
+    document.getElementById('messagesContainer').classList.remove('hidden');
+    document.getElementById('inputArea').classList.remove('hidden');
+    await switchSession(sessionId);
+}
+
+async function deleteProjectChat(sessionId) {
+    if (!confirm('Delete this chat?')) return;
+    try {
+        await fetch(`${API_BASE}/sessions/${sessionId}`, {
+            method: 'DELETE', headers: authHeaders(),
+        });
+        await loadSessions();
+        renderProjectChatList(currentProjectId);
+    } catch (err) { console.error('Delete project chat error:', err); }
+}
+
+function startNewProjectChat() {
+    // Hide project view, show chat input, and keep project context
+    document.getElementById('projectView').classList.add('hidden');
+    document.getElementById('messagesContainer').classList.remove('hidden');
+    document.getElementById('inputArea').classList.remove('hidden');
+    currentSessionId = null;
+    clearMessages();
+    showWelcome(true);
+    questionInput.focus();
+    // currentProjectId stays set — the next /ask call will use it
+}
+
+function openProjectModal(editId = null) {
+    const overlay = document.getElementById('projectModalOverlay');
+    const title = document.getElementById('projectModalTitle');
+    const saveBtn = document.getElementById('projectModalSave');
+    const editField = document.getElementById('projectEditId');
+    const form = document.getElementById('projectForm');
+
+    form.reset();
+    document.querySelectorAll('#colorPicker .color-dot').forEach(d => d.classList.remove('active'));
+
+    if (editId) {
+        const p = projects.find(pr => pr.id === editId);
+        if (!p) return;
+        title.textContent = 'Edit Project';
+        saveBtn.textContent = 'Save Changes';
+        editField.value = editId;
+        document.getElementById('projectName').value = p.name;
+        document.getElementById('projectDescription').value = p.description || '';
+        document.getElementById('projectInstructions').value = p.instructions || '';
+        const colorDot = document.querySelector(`#colorPicker .color-dot[data-color="${p.color}"]`);
+        if (colorDot) colorDot.classList.add('active');
+        else document.querySelector('#colorPicker .color-dot').classList.add('active');
+    } else {
+        title.textContent = 'New Project';
+        saveBtn.textContent = 'Create Project';
+        editField.value = '';
+        document.querySelector('#colorPicker .color-dot').classList.add('active');
+    }
+
+    overlay.classList.remove('hidden');
+}
+
+function closeProjectModal() {
+    document.getElementById('projectModalOverlay').classList.add('hidden');
+}
+
+async function handleProjectSave(e) {
+    e.preventDefault();
+    const editId = document.getElementById('projectEditId').value;
+    const name = document.getElementById('projectName').value.trim();
+    const description = document.getElementById('projectDescription').value.trim();
+    const instructions = document.getElementById('projectInstructions').value.trim();
+    const activeColor = document.querySelector('#colorPicker .color-dot.active');
+    const color = activeColor ? activeColor.dataset.color : '#7c6deb';
+
+    if (!name) return;
+
+    try {
+        if (editId) {
+            await fetch(`${API_BASE}/projects/${editId}`, {
+                method: 'PUT',
+                headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, description, instructions, color }),
+            });
+        } else {
+            await fetch(`${API_BASE}/projects`, {
+                method: 'POST',
+                headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, description, instructions, color }),
+            });
+        }
+        closeProjectModal();
+        await loadProjects();
+        renderSessions(allSessions);
+    } catch (err) { console.error('Save project error:', err); }
+}
+
+async function deleteProject(projectId) {
+    const p = projects.find(pr => pr.id === projectId);
+    const title = 'Delete project?';
+    const desc = 'This will permanently delete all project files and chats. To save chats, move them to your chat list or another project before deleting.';
+
+    window.showDeleteModal(title, desc, async () => {
+        try {
+            await fetch(`${API_BASE}/projects/${projectId}`, {
+                method: 'DELETE', headers: authHeaders(),
+            });
+            if (currentProjectId === projectId) currentProjectId = null;
+            await loadProjects();
+            await loadSessions();
+        } catch (err) { console.error('Delete project error:', err); }
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════
 // SESSIONS
 // ═══════════════════════════════════════════════════════════════════
 
 async function loadSessions() {
     try {
-        const res = await fetch(`${API_BASE}/sessions`);
+        const res = await fetch(`${API_BASE}/sessions?sort=${currentSort}`, {
+            headers: authHeaders(),
+        });
+        if (res.status === 401) { logout(); return; }
         if (!res.ok) throw new Error('Failed to load sessions');
-        const sessions = await res.json();
-        renderSessions(sessions);
+        allSessions = await res.json();
+        renderSessions(allSessions);
+        renderProjects(); // re-render projects with updated session counts
     } catch (err) {
         console.error('Load sessions error:', err);
         sessionsList.innerHTML = '<div class="sessions-empty">Could not load sessions</div>';
     }
 }
 
-function renderSessions(sessions) {
-    if (!sessions || sessions.length === 0) {
-        sessionsList.innerHTML = '<div class="sessions-empty">No conversations yet.<br>Start chatting!</div>';
-        return;
-    }
-
-    sessionsList.innerHTML = sessions.map(s => `
+function sessionItemHTML(s) {
+    return `
         <div class="session-item ${s.id === currentSessionId ? 'active' : ''}"
              data-id="${s.id}"
              onclick="switchSession('${s.id}')">
@@ -96,12 +789,44 @@ function renderSessions(sessions) {
                     <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
                 </svg>
             </button>
-        </div>
-    `).join('');
+        </div>`;
 }
+
+function renderSessions(sessions) {
+    // Show only unassigned sessions in the main "Chats" section
+    let unassigned = sessions.filter(s => !s.project_id);
+
+    if (unassigned.length === 0) {
+        sessionsList.innerHTML = '<div class="sessions-empty">No conversations yet.<br>Start chatting!</div>';
+    } else {
+        sessionsList.innerHTML = unassigned.map(s => sessionItemHTML(s)).join('');
+    }
+}
+
+window.openSearchResult = function (sessionId) {
+    document.getElementById('searchModalOverlay').classList.add('hidden');
+    const session = allSessions.find(s => s.id === sessionId);
+    if (!session) return;
+
+    if (session.project_id) {
+        // Open project view and switch
+        const proj = projects.find(p => p.id === session.project_id);
+        if (proj) showProjectView(proj.id);
+    } else {
+        closeProjectView();
+    }
+
+    switchSession(sessionId);
+};
 
 function startNewChat() {
     currentSessionId = null;
+    currentProjectId = null;
+    // Close project view if open
+    document.getElementById('projectView')?.classList.add('hidden');
+    document.getElementById('messagesContainer')?.classList.remove('hidden');
+    document.getElementById('inputArea')?.classList.remove('hidden');
+    document.querySelectorAll('.project-folder').forEach(el => el.classList.remove('active'));
     clearMessages();
     showWelcome(true);
     loadSessions();
@@ -111,13 +836,34 @@ function startNewChat() {
 
 async function switchSession(sessionId) {
     currentSessionId = sessionId;
+
+    // Find the session to check its project
+    const session = allSessions.find(s => s.id === sessionId);
+    if (session) {
+        currentProjectId = session.project_id || null;
+    }
+
+    // Ensure we switch from project view back to chat view if needed
+    const projectView = document.getElementById('projectView');
+    if (projectView && !projectView.classList.contains('hidden')) {
+        projectView.classList.add('hidden');
+        document.getElementById('messagesContainer').classList.remove('hidden');
+        document.getElementById('inputArea').classList.remove('hidden');
+    }
+
     sidebar.classList.remove('open');
     showWelcome(false);
     clearMessages();
-    loadSessions();
+
+    // We update session list and project list (to update active state)
+    renderSessions(allSessions);
+    renderProjects();
 
     try {
-        const res = await fetch(`${API_BASE}/history/${sessionId}`);
+        const res = await fetch(`${API_BASE}/history/${sessionId}`, {
+            headers: authHeaders(),
+        });
+        if (res.status === 401) { logout(); return; }
         if (!res.ok) throw new Error('Failed to load history');
         const history = await res.json();
         renderHistory(history);
@@ -128,18 +874,25 @@ async function switchSession(sessionId) {
 }
 
 async function deleteSession(sessionId) {
-    if (!confirm('Delete this conversation?')) return;
+    const s = allSessions.find(sess => sess.id === sessionId);
+    const title = 'Delete chat?';
+    const desc = `This will permanently delete "${s ? s.title : 'this chat'}" and its history. This action cannot be undone.`;
 
-    try {
-        await fetch(`${API_BASE}/sessions/${sessionId}`, { method: 'DELETE' });
-        if (sessionId === currentSessionId) {
-            startNewChat();
-        } else {
-            loadSessions();
+    window.showDeleteModal(title, desc, async () => {
+        try {
+            await fetch(`${API_BASE}/sessions/${sessionId}`, {
+                method: 'DELETE',
+                headers: authHeaders(),
+            });
+            if (sessionId === currentSessionId) {
+                startNewChat();
+            } else {
+                loadSessions();
+            }
+        } catch (err) {
+            console.error('Delete session error:', err);
         }
-    } catch (err) {
-        console.error('Delete session error:', err);
-    }
+    });
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -329,12 +1082,18 @@ async function handleSubmit(e) {
     try {
         const res = await fetch(`${API_BASE}/ask`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                ...authHeaders(),
+            },
             body: JSON.stringify({
                 question: question,
                 session_id: currentSessionId,
+                project_id: currentProjectId || null,
             }),
         });
+
+        if (res.status === 401) { logout(); return; }
 
         if (!res.ok) {
             const err = await res.json().catch(() => ({ detail: 'Server error' }));
@@ -345,7 +1104,12 @@ async function handleSubmit(e) {
 
         // Update session
         currentSessionId = data.session_id;
-        loadSessions();
+        await loadSessions();
+
+        // If inside a project, refresh the project chat list so new chat appears
+        if (currentProjectId) {
+            renderProjectChatList(currentProjectId);
+        }
 
         // Show response
         hideThinking();
@@ -374,7 +1138,7 @@ function renderMarkdown(text) {
         marked.setOptions({
             breaks: true,
             gfm: true,
-            highlight: function(code, lang) {
+            highlight: function (code, lang) {
                 if (lang && hljs.getLanguage(lang)) {
                     return hljs.highlight(code, { language: lang }).value;
                 }
