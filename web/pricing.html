@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pricing — Debate AI | Multi-Agent AI Debate System</title>
+    <meta name="description"
+        content="Simple, transparent pricing for Debate AI. Get started free and upgrade when ready. Prices shown in your local currency.">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@700;800;900&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="/web/pricing.css">
+</head>
+
+<body>
+
+    <!-- ── Navigation ─────────────────────────────────────────────── -->
+    <nav class="nav" id="mainNav">
+        <div class="nav-inner">
+            <a href="/web/index.html" class="nav-logo">
+                <span class="nav-logo-icon">🤖</span>
+                <span class="nav-logo-text">Debate AI</span>
+            </a>
+            <div class="nav-center">
+                <a href="#plans" class="nav-link">Plans</a>
+                <a href="#faq" class="nav-link">FAQ</a>
+            </div>
+            <div class="nav-right">
+                <!-- Country Selector -->
+                <div class="country-pill" id="countryPill">
+                    <span class="country-flag" id="countryFlag">🌍</span>
+                    <select id="countrySelect" class="country-select" title="Change country">
+                        <option value="IN">🇮🇳 India (INR)</option>
+                        <option value="US">🇺🇸 US (USD)</option>
+                        <option value="EU">🇪🇺 EU (EUR)</option>
+                        <option value="ROW">🌍 Global (USD)</option>
+                    </select>
+                    <svg class="country-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2.5">
+                        <path d="M6 9l6 6 6-6" />
+                    </svg>
+                </div>
+                <a href="/web/auth.html" class="nav-btn-secondary" id="navLogin">Log in</a>
+                <a href="/web/auth.html" class="nav-btn-primary" id="navSignup">Get started free</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ── Hero ───────────────────────────────────────────────────── -->
+    <section class="hero">
+        <!-- Ambient orbs -->
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+
+        <div class="hero-inner">
+            <div class="hero-badge">
+                <span class="badge-dot"></span>
+                <span>Transparent pricing · No hidden fees</span>
+            </div>
+            <h1 class="hero-title">
+                Debate Smarter.<br>
+                <span class="hero-gradient">Win Every Argument.</span>
+            </h1>
+            <p class="hero-sub">
+                AI-powered debate training that adapts to your level. Pay in your local currency — fair, global pricing.
+            </p>
+
+            <!-- Billing Toggle -->
+            <div class="billing-toggle" id="billingToggle">
+                <button class="toggle-opt" data-billing="monthly" id="monthlyBtn">Monthly</button>
+                <button class="toggle-opt active" data-billing="annual" id="annualBtn">
+                    Annual
+                    <span class="save-badge">Save 17%</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Pricing Cards ───────────────────────────────────────────── -->
+    <section class="plans-section" id="plans">
+        <div class="plans-grid">
+
+            <!-- FREE -->
+            <div class="plan-card" id="card-free">
+                <div class="plan-header">
+                    <div class="plan-icon plan-icon-free">✨</div>
+                    <div>
+                        <div class="plan-name">Free</div>
+                        <div class="plan-tagline">Get started at zero cost</div>
+                    </div>
+                </div>
+                <div class="plan-price-wrap">
+                    <div class="plan-price">
+                        <span class="price-currency" id="free-currency">₹</span>
+                        <span class="price-amount" id="free-amount">0</span>
+                    </div>
+                    <div class="price-period">forever</div>
+                </div>
+                <a href="/web/auth.html" class="plan-cta plan-cta-secondary" id="free-cta">
+                    Start for free
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                </a>
+                <ul class="plan-features">
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span><strong>5 debates</strong> per month</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>3 AI debate topics</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Basic argument feedback</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Community access</span>
+                    </li>
+                    <li class="feature-item feature-muted">
+                        <span class="feature-x">✕</span>
+                        <span>Export transcripts</span>
+                    </li>
+                    <li class="feature-item feature-muted">
+                        <span class="feature-x">✕</span>
+                        <span>Real-time scoring</span>
+                    </li>
+                </ul>
+                <div class="plan-payment-methods">
+                    <div class="payment-label">Payment</div>
+                    <div class="payment-badges">
+                        <span class="payment-badge">Free forever</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PRO (Most Popular) -->
+            <div class="plan-card plan-card-pro" id="card-pro">
+                <div class="popular-ribbon">Most Popular</div>
+                <div class="plan-card-glow"></div>
+                <div class="plan-header">
+                    <div class="plan-icon plan-icon-pro">⚡</div>
+                    <div>
+                        <div class="plan-name">Pro</div>
+                        <div class="plan-tagline">For serious debaters</div>
+                    </div>
+                </div>
+                <div class="plan-price-wrap">
+                    <div class="plan-price">
+                        <span class="price-currency" id="pro-currency">₹</span>
+                        <span class="price-amount" id="pro-amount">249</span>
+                        <span class="price-old" id="pro-old-amount">299</span>
+                    </div>
+                    <div class="price-period" id="pro-period">/month, billed annually</div>
+                </div>
+                <a href="/web/auth.html" class="plan-cta plan-cta-primary" id="pro-cta">
+                    Get Pro
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                </a>
+
+                <!-- Payment method badges -->
+                <div class="plan-payment-methods">
+                    <div class="payment-label">Pay with</div>
+                    <div class="payment-badges" id="pro-payment-badges">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <ul class="plan-features">
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span><strong>Unlimited</strong> AI debates</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Real-time argument scoring</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>50+ topics & formats</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Export transcripts & summaries</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Multi-agent & solo modes</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Priority support</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- TEAM -->
+            <div class="plan-card" id="card-team">
+                <div class="plan-header">
+                    <div class="plan-icon plan-icon-team">🏛️</div>
+                    <div>
+                        <div class="plan-name">Team</div>
+                        <div class="plan-tagline">For debate clubs & institutions</div>
+                    </div>
+                </div>
+                <div class="plan-price-wrap">
+                    <div class="plan-price">
+                        <span class="price-currency" id="team-currency">₹</span>
+                        <span class="price-amount" id="team-amount">649</span>
+                        <span class="price-old" id="team-old-amount">799</span>
+                    </div>
+                    <div class="price-period" id="team-period">/seat/month, billed annually</div>
+                </div>
+                <a href="mailto:team@debate.ai" class="plan-cta plan-cta-secondary" id="team-cta">
+                    Contact sales
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                </a>
+                <div class="plan-payment-methods">
+                    <div class="payment-label">Pay with</div>
+                    <div class="payment-badges" id="team-payment-badges">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+                <ul class="plan-features">
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Everything in Pro</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Coach dashboard & analytics</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Team performance reports</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Custom topic uploads</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Dedicated onboarding session</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="feature-check">✓</span>
+                        <span>Min. 3 seats — volume discounts</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Trust bar -->
+        <div class="trust-bar">
+            <div class="trust-item">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+                Secure checkout
+            </div>
+            <div class="trust-item">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+                    <polyline points="17 6 23 6 23 12" />
+                </svg>
+                Cancel anytime
+            </div>
+            <div class="trust-item">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+                7-day money-back guarantee
+            </div>
+            <div class="trust-item">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
+                </svg>
+                10,000+ debates powered monthly
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Tax Note ─────────────────────────────────────────────────── -->
+    <div class="tax-note" id="taxNote">
+        <!-- Populated by JS -->
+    </div>
+
+
+    <!-- ── Payment Methods Section ────────────────────────────────── -->
+    <section class="payment-section">
+        <div class="section-container">
+            <h2 class="section-title">Secure, local payment methods</h2>
+            <p class="section-sub" id="paymentSub">We support the most popular payment methods in your country</p>
+
+            <div class="payment-methods-grid" id="paymentMethodsGrid">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </section>
+
+    <!-- ── FAQ ────────────────────────────────────────────────────── -->
+    <section class="faq-section" id="faq">
+        <div class="section-container">
+            <h2 class="section-title">Frequently asked questions</h2>
+            <div class="faq-grid">
+
+                <div class="faq-item" id="faq-1">
+                    <button class="faq-q" onclick="toggleFaq('faq-1')">
+                        Can I switch plans anytime?
+                        <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="faq-a">
+                        Yes. Upgrades take effect immediately. Downgrades apply at the start of your next billing cycle,
+                        so you keep access until then.
+                    </div>
+                </div>
+
+                <div class="faq-item" id="faq-2">
+                    <button class="faq-q" onclick="toggleFaq('faq-2')">
+                        Is tax included in the displayed price?
+                        <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="faq-a" id="faq-tax-answer">
+                        Prices shown are exclusive of tax. Applicable taxes (GST for India, VAT for EU) are added at
+                        checkout and displayed clearly before you confirm payment.
+                    </div>
+                </div>
+
+                <div class="faq-item" id="faq-upi">
+                    <button class="faq-q" onclick="toggleFaq('faq-upi')">
+                        Do you accept UPI?
+                        <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="faq-a" id="faq-upi-answer">
+                        Yes! Indian customers can pay via UPI (Google Pay, PhonePe, Paytm, BHIM, and any UPI app). For
+                        recurring subscriptions, a one-time UPI Autopay mandate is set up as required by the RBI.
+                    </div>
+                </div>
+
+                <div class="faq-item" id="faq-3">
+                    <button class="faq-q" onclick="toggleFaq('faq-3')">
+                        What happens when my free debates run out?
+                        <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="faq-a">
+                        Your debates reset at the start of each calendar month. You can upgrade to Pro at any time for
+                        unlimited debates. We'll send you a heads-up before you hit the limit.
+                    </div>
+                </div>
+
+                <div class="faq-item" id="faq-4">
+                    <button class="faq-q" onclick="toggleFaq('faq-4')">
+                        Is there a student discount?
+                        <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="faq-a">
+                        Yes! Verified students get 30% off Pro. Email us at students@debate.ai with your .edu or
+                        institutional email address to unlock your discount code.
+                    </div>
+                </div>
+
+                <div class="faq-item" id="faq-5">
+                    <button class="faq-q" onclick="toggleFaq('faq-5')">
+                        What's the money-back guarantee?
+                        <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="faq-a">
+                        We offer a full 7-day money-back guarantee on all paid plans. No questions asked — just email
+                        support@debate.ai within 7 days of your first payment.
+                    </div>
+                </div>
+
+                <div class="faq-item" id="faq-6">
+                    <button class="faq-q" onclick="toggleFaq('faq-6')">
+                        How does annual billing work?
+                        <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="faq-a">
+                        Annual plans are charged once per year and give you ~2 months free compared to monthly billing.
+                        You'll receive a reminder 7 days before renewal.
+                    </div>
+                </div>
+
+                <div class="faq-item" id="faq-7">
+                    <button class="faq-q" onclick="toggleFaq('faq-7')">
+                        Is my payment data secure?
+                        <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2">
+                            <path d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <div class="faq-a">
+                        Absolutely. We never store card numbers or UPI credentials on our servers. All payments are
+                        processed securely via Stripe (global) and Razorpay (India), both PCI-DSS Level 1 certified.
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Final CTA ───────────────────────────────────────────────── -->
+    <section class="final-cta">
+        <div class="final-cta-orb"></div>
+        <div class="section-container final-cta-inner">
+            <div class="final-cta-icon">🧠</div>
+            <h2 class="final-cta-title">Ready to debate smarter?</h2>
+            <p class="final-cta-sub">Join thousands of students and debaters training with AI every day.</p>
+            <div class="final-cta-btns">
+                <a href="/web/auth.html" class="nav-btn-primary final-btn" id="finalCtaStart">Start for free</a>
+                <a href="#plans" class="nav-btn-secondary final-btn" id="finalCtaPlans">View plans</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Footer ─────────────────────────────────────────────────── -->
+    <footer class="footer">
+        <div class="footer-inner">
+            <div class="footer-logo">
+                <span>🤖</span>
+                <span>Debate AI</span>
+            </div>
+            <div class="footer-links">
+                <a href="#">Privacy</a>
+                <a href="#">Terms</a>
+                <a href="#">Security</a>
+                <a href="mailto:support@debate.ai">Support</a>
+            </div>
+            <div class="footer-right">
+                <span id="footer-location">🌍 Prices shown in local currency</span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="/web/pricing.js"></script>
+</body>
+
+</html>

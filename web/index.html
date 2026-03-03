@@ -36,12 +36,20 @@
                     </svg>
                 </button>
             </div>
-            <button class="new-chat-btn" id="newChatBtn" title="New Chat">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 5v14M5 12h14" />
-                </svg>
-                <span>New Chat</span>
-            </button>
+            <div class="sidebar-action-row" style="display: flex; gap: 8px;">
+                <button class="new-chat-btn" id="newChatBtn" title="New Chat" style="flex: 1;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    <span>New Chat</span>
+                </button>
+                <a href="/web/pricing.html" class="upgrade-nav-btn" title="Upgrade to Pro">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                    </svg>
+                    <span>Upgrade</span>
+                </a>
+            </div>
             <button class="sidebar-search-btn" id="searchBtn">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8" />
@@ -113,24 +121,33 @@
         </div>
 
         <div class="sidebar-footer">
-            <div class="user-profile" id="userProfile">
-                <div class="user-avatar" id="userAvatar">U</div>
-                <div class="user-info">
-                    <span class="user-name">User</span>
-                    <span class="user-email">user@example.com</span>
+            <div class="user-profile" id="userProfile"
+                style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                <div style="display: flex; align-items: center; gap: 12px; overflow: hidden;">
+                    <div class="user-avatar" id="userAvatar">U</div>
+                    <div class="user-info">
+                        <span class="user-name">User</span>
+                        <span class="user-email">user@example.com</span>
+                    </div>
                 </div>
-                <button class="logout-btn" id="logoutBtn" title="Logout">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
-                        <polyline points="16 17 21 12 16 7" />
-                        <line x1="21" y1="12" x2="9" y2="12" />
-                    </svg>
-                </button>
-            </div>
-            <div class="agent-badges">
-                <span class="badge gemini" title="Google Gemini">Gemini</span>
-                <span class="badge chatgpt" title="OpenAI ChatGPT">ChatGPT</span>
-                <span class="badge claude" title="Anthropic Claude">Claude</span>
+                <div style="display: flex; gap: 4px;">
+                    <button class="logout-btn" id="settingsBtn" title="Settings">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <circle cx="12" cy="12" r="3" />
+                            <path
+                                d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+                        </svg>
+                    </button>
+                    <button class="logout-btn" id="logoutBtn" title="Logout">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+                            <polyline points="16 17 21 12 16 7" />
+                            <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                    </button>
+                </div>
             </div>
         </div>
     </aside>
@@ -313,6 +330,11 @@
                         <path d="M12 5v14M5 12h14" />
                     </svg>
                 </button>
+                <a href="/web/pricing.html" class="slim-action-btn upgrade-slim-btn" title="Upgrade to Pro">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                    </svg>
+                </a>
                 <button class="slim-action-btn" id="slimSearch" title="Search">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="11" cy="11" r="8" />
@@ -398,7 +420,7 @@
                             </svg>
                             <span>Start a group chat</span>
                         </button>
-                        <div class="dropdown-item has-submenu">
+                        <div class="dropdown-item has-submenu" id="moveToProjectWrap">
                             <div class="dropdown-item-content">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                     stroke-width="2">
@@ -410,20 +432,35 @@
                                 stroke-width="2">
                                 <path d="M9 18l6-6-6-6" />
                             </svg>
+                            <div class="submenu hidden" id="moveToProjectMenu">
+                                <button class="dropdown-item" data-project-id="">
+                                    <span>No project (unassign)</span>
+                                </button>
+                                <!-- Populated by JS -->
+                            </div>
                         </div>
-                        <button class="dropdown-item">
+                        <button class="dropdown-item" id="renameBtn">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2">
-                                <path d="M12 2L12 22M5 5L19 19M19 5L5 19" />
+                                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
-                            <span>Pin chat</span>
+                            <span>Rename</span>
                         </button>
-                        <button class="dropdown-item">
+                        <button class="dropdown-item" id="pinChatBtn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path
+                                    d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                            </svg>
+                            <span id="pinChatLabel">Pin chat</span>
+                        </button>
+                        <button class="dropdown-item" id="archiveChatBtn">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2">
                                 <path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4" />
                             </svg>
-                            <span>Archive</span>
+                            <span id="archiveChatLabel">Archive</span>
                         </button>
                         <div class="dropdown-divider"></div>
                         <button class="dropdown-item delete" id="headerDeleteBtn">
@@ -510,6 +547,13 @@
         <div class="input-area" id="inputArea">
             <form class="input-form" id="inputForm">
                 <div class="input-wrapper">
+                    <button type="button" class="input-action-btn" id="attachBtn" title="Attach file">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path
+                                d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
+                        </svg>
+                    </button>
                     <textarea id="questionInput" placeholder="Ask anything... (Enter to send, Shift+Enter for new line)"
                         rows="1" autofocus></textarea>
                     <button type="submit" class="send-btn" id="sendBtn" title="Send message">
@@ -520,10 +564,199 @@
                         </svg>
                     </button>
                 </div>
+                <div class="input-bottom-row">
+                    <div class="model-pill" id="modelPill">
+                        <span class="model-pill-dot"></span>
+                        <span>Multi-Agent Debate</span>
+                    </div>
+                    <p class="input-hint">Agents debate your question and deliver a consensus answer</p>
+                </div>
             </form>
-            <p class="input-hint">Agents debate your question and deliver a consensus answer</p>
         </div>
     </main>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay hidden" id="settingsModalOverlay">
+        <div class="modal settings-modal" id="settingsModal">
+            <div class="modal-header">
+                <h3>Settings</h3>
+                <button class="modal-close" id="settingsModalClose">&times;</button>
+            </div>
+            <div class="settings-tabs">
+                <button class="settings-tab active" data-tab="general">General</button>
+                <button class="settings-tab" data-tab="appearance">Appearance</button>
+                <button class="settings-tab" data-tab="debate">Debate</button>
+            </div>
+            <div class="settings-body">
+                <!-- General Tab -->
+                <div class="settings-panel active" data-panel="general">
+                    <div class="settings-section">
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Username</span>
+                                <span class="settings-desc">Your display name</span>
+                            </div>
+                            <span class="settings-value" id="settingsUsername">User</span>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Email</span>
+                                <span class="settings-desc">Your account email</span>
+                            </div>
+                            <span class="settings-value" id="settingsEmail">user@example.com</span>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <div class="settings-section-title">Data Controls</div>
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Export chats</span>
+                                <span class="settings-desc">Download all your chat data as JSON</span>
+                            </div>
+                            <button class="settings-action-btn" id="exportDataBtn">Export</button>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Archived chats</span>
+                                <span class="settings-desc">View and unarchive hidden conversations</span>
+                            </div>
+                            <button class="settings-action-btn" id="viewArchivedBtn">
+                                <span id="archivedCount">0</span> archived
+                            </button>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Clear all chats</span>
+                                <span class="settings-desc">Permanently delete all conversations</span>
+                            </div>
+                            <button class="settings-action-btn danger" id="clearAllChatsBtn">Clear all</button>
+                        </div>
+                    </div>
+                    <div class="settings-section" id="archivedSection" style="display:none">
+                        <div class="settings-section-title">Archived Chats</div>
+                        <div id="archivedList" class="archived-list"></div>
+                    </div>
+                </div>
+                <!-- Appearance Tab -->
+                <div class="settings-panel" data-panel="appearance">
+                    <div class="settings-section">
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Theme</span>
+                                <span class="settings-desc">Switch between dark and light mode</span>
+                            </div>
+                            <div class="settings-toggle-group" id="themeSelector">
+                                <button class="setting-toggle-opt active" data-val="dark">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2">
+                                        <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                                    </svg>
+                                    Dark
+                                </button>
+                                <button class="setting-toggle-opt" data-val="light">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2">
+                                        <circle cx="12" cy="12" r="5" />
+                                        <line x1="12" y1="1" x2="12" y2="3" />
+                                        <line x1="12" y1="21" x2="12" y2="23" />
+                                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                                        <line x1="1" y1="12" x2="3" y2="12" />
+                                        <line x1="21" y1="12" x2="23" y2="12" />
+                                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                                    </svg>
+                                    Light
+                                </button>
+                            </div>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Font size</span>
+                                <span class="settings-desc">Adjust message text size</span>
+                            </div>
+                            <div class="settings-toggle-group" id="fontSizeSelector">
+                                <button class="setting-toggle-opt" data-val="small">Small</button>
+                                <button class="setting-toggle-opt active" data-val="medium">Medium</button>
+                                <button class="setting-toggle-opt" data-val="large">Large</button>
+                            </div>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Send with Enter</span>
+                                <span class="settings-desc">Press Enter to send, Shift+Enter for new line</span>
+                            </div>
+                            <label class="settings-switch">
+                                <input type="checkbox" id="enterToSend" checked>
+                                <span class="settings-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <!-- Debate Tab -->
+                <div class="settings-panel" data-panel="debate">
+                    <div class="settings-section">
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Active agents</span>
+                                <span class="settings-desc">AI models participating in debates</span>
+                            </div>
+                            <div class="settings-agents" id="settingsAgents">
+                                <span class="badge gemini">Gemini</span>
+                                <span class="badge chatgpt">ChatGPT</span>
+                                <span class="badge claude">Claude</span>
+                            </div>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Debate rounds</span>
+                                <span class="settings-desc">Number of rounds agents debate</span>
+                            </div>
+                            <span class="settings-value" id="settingsRounds">—</span>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-row-info">
+                                <span class="settings-label">Server status</span>
+                                <span class="settings-desc">Connection to debate backend</span>
+                            </div>
+                            <span class="settings-value status-ok" id="settingsServerStatus">● Connected</span>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <div class="settings-section-title">Keyboard Shortcuts</div>
+                        <div class="shortcuts-grid">
+                            <div class="shortcut-row"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> <span>New
+                                    chat</span></div>
+                            <div class="shortcut-row"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> <span>Toggle
+                                    sidebar</span></div>
+                            <div class="shortcut-row"><kbd>Ctrl</kbd>+<kbd>/</kbd> <span>Show shortcuts</span></div>
+                            <div class="shortcut-row"><kbd>Esc</kbd> <span>Close modal</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rename Modal -->
+    <div class="modal-overlay hidden" id="renameModalOverlay">
+        <div class="modal rename-modal">
+            <div class="modal-header">
+                <h3>Rename chat</h3>
+                <button class="modal-close" id="renameModalClose">&times;</button>
+            </div>
+            <div class="form-group" style="padding: 16px 24px">
+                <input type="text" id="renameInput" placeholder="Enter new name" maxlength="200">
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn secondary" id="renameCancel">Cancel</button>
+                <button class="modal-btn primary" id="renameSave">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container"></div>
 
     <script src="/web/app.js"></script>
 </body>

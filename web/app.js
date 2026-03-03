@@ -1156,3 +1156,545 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
+
+// ═══════════════════════════════════════════════════════════════════
+// TOAST NOTIFICATION SYSTEM
+// ═══════════════════════════════════════════════════════════════════
+
+function showToast(message, type = 'info', duration = 3000) {
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+
+    const icons = { success: '✓', error: '✕', info: 'ℹ' };
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.innerHTML = `
+        <span class="toast-icon">${icons[type] || icons.info}</span>
+        <span class="toast-msg">${escapeHtml(message)}</span>
+    `;
+    container.appendChild(toast);
+
+    const dismiss = () => {
+        toast.classList.add('toast-out');
+        toast.addEventListener('animationend', () => toast.remove());
+    };
+    setTimeout(dismiss, duration);
+    toast.addEventListener('click', dismiss);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PIN & ARCHIVE STATE (localStorage)
+// ═══════════════════════════════════════════════════════════════════
+
+function getPinnedSessions() {
+    try { return JSON.parse(localStorage.getItem('pinnedSessions') || '[]'); } catch { return []; }
+}
+function setPinnedSessions(arr) { localStorage.setItem('pinnedSessions', JSON.stringify(arr)); }
+
+function getArchivedSessions() {
+    try { return JSON.parse(localStorage.getItem('archivedSessions') || '[]'); } catch { return []; }
+}
+function setArchivedSessions(arr) { localStorage.setItem('archivedSessions', JSON.stringify(arr)); }
+
+function getRenamedSessions() {
+    try { return JSON.parse(localStorage.getItem('renamedSessions') || '{}'); } catch { return {}; }
+}
+function setRenamedSessions(obj) { localStorage.setItem('renamedSessions', JSON.stringify(obj)); }
+
+function isSessionPinned(id) { return getPinnedSessions().includes(id); }
+function isSessionArchived(id) { return getArchivedSessions().includes(id); }
+
+function togglePin(sessionId) {
+    const pinned = getPinnedSessions();
+    const idx = pinned.indexOf(sessionId);
+    if (idx === -1) { pinned.push(sessionId); showToast('Chat pinned', 'success'); }
+    else { pinned.splice(idx, 1); showToast('Chat unpinned', 'info'); }
+    setPinnedSessions(pinned);
+    loadSessions();
+    updatePinLabel();
+}
+
+function toggleArchive(sessionId) {
+    const archived = getArchivedSessions();
+    const idx = archived.indexOf(sessionId);
+    if (idx === -1) {
+        // Remove from pinned if pinned
+        const pinned = getPinnedSessions().filter(id => id !== sessionId);
+        setPinnedSessions(pinned);
+        archived.push(sessionId);
+        setArchivedSessions(archived);
+        showToast('Chat archived', 'success');
+        if (sessionId === currentSessionId) startNewChat();
+        else loadSessions();
+    } else {
+        archived.splice(idx, 1);
+        setArchivedSessions(archived);
+        showToast('Chat unarchived', 'info');
+        loadSessions();
+    }
+    updateArchiveLabel();
+    updateArchivedCount();
+}
+
+function updatePinLabel() {
+    const label = document.getElementById('pinChatLabel');
+    if (label) label.textContent = isSessionPinned(currentSessionId) ? 'Unpin chat' : 'Pin chat';
+}
+
+function updateArchiveLabel() {
+    const label = document.getElementById('archiveChatLabel');
+    if (label) label.textContent = isSessionArchived(currentSessionId) ? 'Unarchive' : 'Archive';
+}
+
+function updateArchivedCount() {
+    const el = document.getElementById('archivedCount');
+    if (el) el.textContent = getArchivedSessions().length;
+}
+
+// Override renderSessions to handle pinned + archived
+const _originalRenderSessions = window.renderSessions;
+
+function renderSessions(sessions) {
+    const pinned = getPinnedSessions();
+    const archived = getArchivedSessions();
+    const renamed = getRenamedSessions();
+
+    // Filter out archived
+    let unassigned = sessions.filter(s => !s.project_id && !archived.includes(s.id));
+
+    if (unassigned.length === 0) {
+        sessionsList.innerHTML = '<div class="sessions-empty">No conversations yet.<br>Start chatting!</div>';
+        return;
+    }
+
+    // Sort: pinned first, then rest
+    const pinnedItems = unassigned.filter(s => pinned.includes(s.id));
+    const unpinnedItems = unassigned.filter(s => !pinned.includes(s.id));
+
+    let html = '';
+    if (pinnedItems.length > 0) {
+        html += '<div class="pinned-divider">📌 Pinned</div>';
+        html += pinnedItems.map(s => sessionItemHTMLEnhanced(s, renamed, true)).join('');
+        if (unpinnedItems.length > 0) html += '<div class="pinned-divider">Recent</div>';
+    }
+    html += unpinnedItems.map(s => sessionItemHTMLEnhanced(s, renamed, false)).join('');
+    sessionsList.innerHTML = html;
+}
+
+function sessionItemHTMLEnhanced(s, renamed, isPinned) {
+    const title = renamed[s.id] || s.title;
+    const pinIcon = isPinned ? '<span class="session-pin-icon">📌</span>' : '';
+    return `
+        <div class="session-item ${s.id === currentSessionId ? 'active' : ''}"
+             data-id="${s.id}"
+             onclick="switchSession('${s.id}')">
+            ${pinIcon}
+            <span class="session-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
+            <button class="session-delete" onclick="event.stopPropagation(); deleteSession('${s.id}')" title="Delete">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                </svg>
+            </button>
+        </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SHARE CHAT
+// ═══════════════════════════════════════════════════════════════════
+
+function shareChat() {
+    const messages = document.querySelectorAll('.message');
+    if (messages.length === 0) {
+        showToast('No messages to share', 'error');
+        return;
+    }
+    let text = `=== Debate AI Chat ===\n\n`;
+    messages.forEach(m => {
+        const role = m.classList.contains('user') ? 'You' : 'Debate AI';
+        const content = m.querySelector('.message-text')?.innerText || '';
+        if (content.trim()) text += `[${role}]\n${content.trim()}\n\n`;
+    });
+    navigator.clipboard.writeText(text.trim())
+        .then(() => showToast('Chat copied to clipboard!', 'success'))
+        .catch(() => showToast('Could not copy chat', 'error'));
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// MOVE TO PROJECT (submenu)
+// ═══════════════════════════════════════════════════════════════════
+
+function populateMoveToProjectMenu() {
+    const menu = document.getElementById('moveToProjectMenu');
+    if (!menu) return;
+
+    // Keep the first "No project" option, rebuild the rest
+    const firstItem = menu.querySelector('[data-project-id=""]');
+    menu.innerHTML = '';
+    if (firstItem) menu.appendChild(firstItem);
+
+    projects.forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'dropdown-item';
+        btn.dataset.projectId = p.id;
+        btn.innerHTML = `
+            <span class="project-color" style="background:${p.color}; width:8px; height:8px; border-radius:2px; display:inline-block; margin-right:4px;"></span>
+            <span>${escapeHtml(p.name)}</span>`;
+        menu.appendChild(btn);
+    });
+
+    // Wire clicks
+    menu.querySelectorAll('[data-project-id]').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (!currentSessionId) { showToast('No active chat', 'error'); return; }
+            const projectId = btn.dataset.projectId || null;
+            try {
+                const res = await fetch(`${API_BASE}/sessions/${currentSessionId}/project`, {
+                    method: 'PUT',
+                    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ project_id: projectId }),
+                });
+                if (!res.ok) throw new Error('Failed');
+                document.getElementById('optionsMenu')?.classList.add('hidden');
+                await loadSessions();
+                await loadProjects();
+                const name = projectId ? (projects.find(p => p.id === projectId)?.name || 'project') : 'Chats';
+                showToast(`Moved to ${name}`, 'success');
+            } catch {
+                showToast('Could not move chat', 'error');
+            }
+        });
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RENAME CHAT
+// ═══════════════════════════════════════════════════════════════════
+
+function openRenameModal() {
+    if (!currentSessionId) { showToast('No active chat to rename', 'error'); return; }
+    const renamed = getRenamedSessions();
+    const current = allSessions.find(s => s.id === currentSessionId);
+    const currentTitle = renamed[currentSessionId] || current?.title || '';
+    const input = document.getElementById('renameInput');
+    if (input) { input.value = currentTitle; }
+    document.getElementById('renameModalOverlay')?.classList.remove('hidden');
+    setTimeout(() => input?.select(), 50);
+    document.getElementById('optionsMenu')?.classList.add('hidden');
+}
+
+function closeRenameModal() {
+    document.getElementById('renameModalOverlay')?.classList.add('hidden');
+}
+
+function saveRename() {
+    const input = document.getElementById('renameInput');
+    const newName = input?.value.trim();
+    if (!newName || !currentSessionId) { closeRenameModal(); return; }
+    const renamed = getRenamedSessions();
+    renamed[currentSessionId] = newName;
+    setRenamedSessions(renamed);
+    renderSessions(allSessions);
+    closeRenameModal();
+    showToast('Chat renamed', 'success');
+    // Update header title if present
+    const headerTitle = document.querySelector('.header-title');
+    if (headerTitle) headerTitle.textContent = newName;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SETTINGS MODAL
+// ═══════════════════════════════════════════════════════════════════
+
+function openSettings() {
+    const overlay = document.getElementById('settingsModalOverlay');
+    if (!overlay) return;
+
+    // Populate user info
+    const user = getAuthUser();
+    if (user) {
+        document.getElementById('settingsUsername').textContent = user.username || 'User';
+        document.getElementById('settingsEmail').textContent = user.email || '';
+    }
+
+    // Sync theme selector
+    const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+    document.querySelectorAll('#themeSelector .setting-toggle-opt').forEach(b => {
+        b.classList.toggle('active', b.dataset.val === theme);
+    });
+
+    // Sync font size
+    const fontSize = localStorage.getItem('fontSize') || 'medium';
+    document.querySelectorAll('#fontSizeSelector .setting-toggle-opt').forEach(b => {
+        b.classList.toggle('active', b.dataset.val === fontSize);
+    });
+
+    // Sync enter to send
+    const enterToSend = localStorage.getItem('enterToSend') !== 'false';
+    const toggle = document.getElementById('enterToSend');
+    if (toggle) toggle.checked = enterToSend;
+
+    // Update archived count
+    updateArchivedCount();
+    renderArchivedList();
+
+    // Fetch health for debate info
+    fetch(`${API_BASE}/health`, { headers: authHeaders() })
+        .then(r => r.json())
+        .then(data => {
+            const roundsEl = document.getElementById('settingsRounds');
+            const agentsEl = document.getElementById('settingsAgents');
+            const statusEl = document.getElementById('settingsServerStatus');
+            if (roundsEl) roundsEl.textContent = data.debate_rounds ?? '—';
+            if (statusEl) {
+                statusEl.textContent = '●  Connected';
+                statusEl.className = 'settings-value status-ok';
+            }
+            if (agentsEl && data.agents?.length) {
+                const colorMap = { gemini: 'gemini', chatgpt: 'chatgpt', claude: 'claude' };
+                agentsEl.innerHTML = data.agents.map(a => {
+                    const cls = colorMap[a.toLowerCase()] || '';
+                    return `<span class="badge ${cls}">${escapeHtml(a)}</span>`;
+                }).join('');
+            }
+        })
+        .catch(() => {
+            const statusEl = document.getElementById('settingsServerStatus');
+            if (statusEl) {
+                statusEl.textContent = '●  Disconnected';
+                statusEl.className = 'settings-value status-error';
+            }
+        });
+
+    overlay.classList.remove('hidden');
+}
+
+function closeSettings() {
+    document.getElementById('settingsModalOverlay')?.classList.add('hidden');
+}
+
+function renderArchivedList() {
+    const archived = getArchivedSessions();
+    const renamed = getRenamedSessions();
+    const list = document.getElementById('archivedList');
+    const section = document.getElementById('archivedSection');
+    if (!list || !section) return;
+
+    if (archived.length === 0) {
+        section.style.display = 'none';
+        return;
+    }
+    section.style.display = 'block';
+    list.innerHTML = archived.map(id => {
+        const s = allSessions.find(s => s.id === id);
+        const title = renamed[id] || s?.title || id;
+        return `
+            <div class="archived-item">
+                <span class="archived-item-title">${escapeHtml(title)}</span>
+                <button class="archived-unarchive-btn" onclick="toggleArchive('${id}'); renderArchivedList();">Unarchive</button>
+            </div>`;
+    }).join('');
+}
+
+function exportData() {
+    const data = {
+        sessions: allSessions,
+        pinned: getPinnedSessions(),
+        archived: getArchivedSessions(),
+        renamed: getRenamedSessions(),
+        exported_at: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `debate-ai-export-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Export downloaded', 'success');
+}
+
+async function clearAllChats() {
+    window.showDeleteModal(
+        'Clear all chats?',
+        'This will permanently delete all your conversations. This action cannot be undone.',
+        async () => {
+            try {
+                await Promise.all(allSessions.map(s =>
+                    fetch(`${API_BASE}/sessions/${s.id}`, { method: 'DELETE', headers: authHeaders() })
+                ));
+                localStorage.removeItem('pinnedSessions');
+                localStorage.removeItem('archivedSessions');
+                localStorage.removeItem('renamedSessions');
+                startNewChat();
+                closeSettings();
+                showToast('All chats cleared', 'success');
+            } catch {
+                showToast('Failed to clear chats', 'error');
+            }
+        }
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// KEYBOARD SHORTCUTS
+// ═══════════════════════════════════════════════════════════════════
+
+document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    const inInput = tag === 'TEXTAREA' || tag === 'INPUT';
+
+    // Escape: close any open modal
+    if (e.key === 'Escape') {
+        const modals = [
+            'settingsModalOverlay', 'renameModalOverlay', 'searchModalOverlay',
+            'deleteModalOverlay', 'projectModalOverlay', 'groupChatStartModalOverlay', 'groupLinkModalOverlay',
+        ];
+        modals.forEach(id => {
+            const el = document.getElementById(id);
+            if (el && !el.classList.contains('hidden')) el.classList.add('hidden');
+        });
+        document.getElementById('optionsMenu')?.classList.add('hidden');
+        return;
+    }
+
+    if (e.ctrlKey || e.metaKey) {
+        if (e.shiftKey && e.key === 'N') { e.preventDefault(); startNewChat(); return; }
+        if (e.shiftKey && e.key === 'S') { e.preventDefault(); document.getElementById('sidebarToggle')?.click(); return; }
+        if (e.key === '/') {
+            e.preventDefault(); openSettings(); setTimeout(() => {
+                document.querySelector('[data-tab="debate"]')?.click();
+            }, 50); return;
+        }
+    }
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// WIRE UP ALL NEW BUTTONS (runs after DOM is ready)
+// ═══════════════════════════════════════════════════════════════════
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Settings button
+    document.getElementById('settingsBtn')?.addEventListener('click', openSettings);
+
+    // Settings modal close
+    document.getElementById('settingsModalClose')?.addEventListener('click', closeSettings);
+    document.getElementById('settingsModalOverlay')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeSettings();
+    });
+
+    // Settings tabs
+    document.querySelectorAll('.settings-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.settings-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.settings-panel').forEach(p => p.classList.remove('active'));
+            tab.classList.add('active');
+            document.querySelector(`[data-panel="${tab.dataset.tab}"]`)?.classList.add('active');
+        });
+    });
+
+    // Theme selector in settings
+    document.querySelectorAll('#themeSelector .setting-toggle-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#themeSelector .setting-toggle-opt').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const theme = btn.dataset.val;
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            // Sync header toggle icon
+            const headerToggle = document.getElementById('themeToggle');
+            if (headerToggle) {
+                // The CSS handles icon swap; setAttribute is enough
+            }
+        });
+    });
+
+    // Font size selector
+    document.querySelectorAll('#fontSizeSelector .setting-toggle-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#fontSizeSelector .setting-toggle-opt').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const size = btn.dataset.val;
+            document.body.setAttribute('data-fontsize', size);
+            localStorage.setItem('fontSize', size);
+        });
+    });
+
+    // Restore font size on load
+    const savedSize = localStorage.getItem('fontSize') || 'medium';
+    document.body.setAttribute('data-fontsize', savedSize);
+
+    // Enter to send toggle
+    document.getElementById('enterToSend')?.addEventListener('change', (e) => {
+        localStorage.setItem('enterToSend', e.target.checked);
+    });
+
+    // Export data
+    document.getElementById('exportDataBtn')?.addEventListener('click', exportData);
+
+    // Clear all chats
+    document.getElementById('clearAllChatsBtn')?.addEventListener('click', clearAllChats);
+
+    // View archived
+    document.getElementById('viewArchivedBtn')?.addEventListener('click', () => {
+        const section = document.getElementById('archivedSection');
+        if (section) section.style.display = section.style.display === 'none' ? 'block' : 'none';
+        renderArchivedList();
+    });
+
+    // Share button
+    document.getElementById('shareBtn')?.addEventListener('click', shareChat);
+
+    // Pin chat button
+    document.getElementById('pinChatBtn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.getElementById('optionsMenu')?.classList.add('hidden');
+        if (!currentSessionId) { showToast('No active chat', 'error'); return; }
+        togglePin(currentSessionId);
+    });
+
+    // Archive button
+    document.getElementById('archiveChatBtn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.getElementById('optionsMenu')?.classList.add('hidden');
+        if (!currentSessionId) { showToast('No active chat', 'error'); return; }
+        toggleArchive(currentSessionId);
+    });
+
+    // Rename button
+    document.getElementById('renameBtn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openRenameModal();
+    });
+
+    // Rename modal
+    document.getElementById('renameModalClose')?.addEventListener('click', closeRenameModal);
+    document.getElementById('renameCancel')?.addEventListener('click', closeRenameModal);
+    document.getElementById('renameSave')?.addEventListener('click', saveRename);
+    document.getElementById('renameInput')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); saveRename(); }
+        if (e.key === 'Escape') closeRenameModal();
+    });
+    document.getElementById('renameModalOverlay')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeRenameModal();
+    });
+
+    // Move to project: populate when dropdown opens
+    document.getElementById('optionsBtn')?.addEventListener('click', () => {
+        populateMoveToProjectMenu();
+        updatePinLabel();
+        updateArchiveLabel();
+    }, true); // capture phase to run before the existing listener hides menu
+
+    // Attach button (UI stub with toast)
+    document.getElementById('attachBtn')?.addEventListener('click', () => {
+        showToast('File attachment coming soon!', 'info');
+    });
+
+    // Initial archived count
+    updateArchivedCount();
+});
+
+// Make renderArchivedList globally available for inline onclick
+window.renderArchivedList = renderArchivedList;
+window.toggleArchive = toggleArchive;
