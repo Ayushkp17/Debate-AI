@@ -48,6 +48,8 @@ class DebateManager:
         question: str,
         memory_context: str = "",
         rounds: int | None = None,
+        file_data: bytes | None = None,
+        file_name: str | None = None,
     ) -> dict[str, Any]:
         """
         Run a full debate cycle.
@@ -81,6 +83,8 @@ class DebateManager:
                     prompt=full_question,
                     context=prev_round_responses if round_num > 0 else None,
                     round_number=round_num,
+                    file_data=file_data,
+                    file_name=file_name,
                 )
                 for agent in self.agents
             ]
@@ -120,6 +124,8 @@ class DebateManager:
                         ),
                         context=prev_round_responses,
                         round_number=num_rounds,
+                        file_data=file_data,
+                        file_name=file_name,
                     )
                     for agent in self.agents
                 ]

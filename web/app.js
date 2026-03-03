@@ -54,6 +54,11 @@ const inputForm = document.getElementById('inputForm');
 const questionInput = document.getElementById('questionInput');
 const sendBtn = document.getElementById('sendBtn');
 const headerStatus = document.getElementById('headerStatus');
+const attachBtn = document.getElementById('attachBtn');
+const fileAttachment = document.getElementById('fileAttachment');
+const attachmentPreview = document.getElementById('attachmentPreview');
+const previewFileName = document.getElementById('previewFileName');
+const removeAttachment = document.getElementById('removeAttachment');
 
 // ── Delete Modal Elements ───────────────────────────────────────────
 const deleteModalOverlay = document.getElementById('deleteModalOverlay');
@@ -318,8 +323,25 @@ function setupEventListeners() {
     questionInput.addEventListener('input', autoResizeTextarea);
 
     // Logout + Theme
-    document.getElementById('logoutBtn')?.addEventListener('click', logout);
     document.getElementById('themeToggle')?.addEventListener('click', toggleTheme);
+
+    // File Attachment Events
+    attachBtn?.addEventListener('click', () => fileAttachment?.click());
+
+    fileAttachment?.addEventListener('change', () => {
+        const file = fileAttachment.files[0];
+        if (file) {
+            previewFileName.textContent = file.name;
+            attachmentPreview.classList.remove('hidden');
+        } else {
+            attachmentPreview.classList.add('hidden');
+        }
+    });
+
+    removeAttachment?.addEventListener('click', () => {
+        fileAttachment.value = '';
+        attachmentPreview.classList.add('hidden');
+    });
 
     // ── Sort dropdown ────────────────────────────────────────────
     const sortTrigger = document.getElementById('sortTrigger');
@@ -1080,17 +1102,23 @@ async function handleSubmit(e) {
     showThinking();
 
     try {
+        const formData = new FormData();
+        formData.append('question', question);
+        if (currentSessionId) formData.append('session_id', currentSessionId);
+        if (currentProjectId) formData.append('project_id', currentProjectId);
+
+        const file = fileAttachment?.files[0];
+        if (file) {
+            formData.append('file', file);
+        }
+
         const res = await fetch(`${API_BASE}/ask`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
+                // 'Content-Type': 'multipart/form-data' is handled by the browser for FormData
                 ...authHeaders(),
             },
-            body: JSON.stringify({
-                question: question,
-                session_id: currentSessionId,
-                project_id: currentProjectId || null,
-            }),
+            body: formData,
         });
 
         if (res.status === 401) { logout(); return; }
@@ -1123,6 +1151,11 @@ async function handleSubmit(e) {
         isWaiting = false;
         sendBtn.disabled = false;
         setStatus('Ready');
+
+        // Clear attachment
+        if (fileAttachment) fileAttachment.value = '';
+        attachmentPreview?.classList.add('hidden');
+
         questionInput.focus();
     }
 }

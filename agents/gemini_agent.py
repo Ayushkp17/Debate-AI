@@ -3,6 +3,7 @@ Google Gemini agent adapter.
 """
 
 from __future__ import annotations
+from typing import Any
 
 import os, sys, io
 
@@ -32,8 +33,14 @@ class GeminiAgent(BaseAgent):
         genai.configure(api_key=settings.google_api_key)  # type: ignore[reportPrivateImportUsage]
         self._model = GenerativeModel(self.model)
 
-    async def _call_api(self, prompt: str, system_prompt: str | None = None) -> str:
-        """Call the Gemini API."""
+    async def _call_api(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        file_data: bytes | None = None,
+        file_name: str | None = None,
+    ) -> str:
+        """Call the Gemini API (multimodal)."""
         generation_config = GenerationConfig(
             temperature=0.7,
             max_output_tokens=4096,
@@ -48,8 +55,22 @@ class GeminiAgent(BaseAgent):
         else:
             model = self._model
 
+        content: list[Any] = [prompt]
+        if file_data:
+            # Check if it's an image
+            ext = (file_name or "").lower().split(".")[-1]
+            if ext in ["png", "jpg", "jpeg", "webp"]:
+                content.append({"mime_type": f"image/{ext if ext != 'jpg' else 'jpeg'}", "data": file_data})
+            else:
+                # Treat as text file
+                try:
+                    text_content = file_data.decode("utf-8")
+                    content[0] = f"{prompt}\n\n[Attached File: {file_name}]\n{text_content}"
+                except UnicodeDecodeError:
+                    content[0] = f"{prompt}\n\n[Attached binary file: {file_name}]"
+
         response = await model.generate_content_async(
-            prompt,
+            content,
             generation_config=generation_config,
         )
 

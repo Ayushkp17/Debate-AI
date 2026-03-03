@@ -57,6 +57,7 @@
     --input-gradient: linear-gradient(to top, var(--bg-primary) 60%, transparent);
     --scrollbar-thumb: rgba(255, 255, 255, 0.12);
     --scrollbar-thumb-hover: rgba(255, 255, 255, 0.2);
+    --msg-font-size: 15px;
 }
 
 /* ── Light Theme ─────────────────────────────────────────────────── */
@@ -1908,7 +1909,7 @@ body.sidebar-collapsed .main {
 }
 
 .message-text {
-    font-size: 15px;
+    font-size: var(--msg-font-size);
     line-height: 1.7;
     color: var(--text-primary);
     word-wrap: break-word;
@@ -3578,14 +3579,109 @@ kbd {
 }
 
 /* Font size scaling */
-body[data-fontsize="small"] .message-text {
+body[data-fontsize="small"] {
+    --msg-font-size: 13px;
+}
+
+body[data-fontsize="medium"] {
+    --msg-font-size: 15px;
+}
+
+body[data-fontsize="large"] {
+    --msg-font-size: 18px;
+}
+
+/* Legal Styles */
+.legal-content-wrap {
+    padding: 20px 24px;
+}
+
+.legal-box {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 20px;
+    max-height: 50vh;
+    overflow-y: auto;
     font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
 }
 
-body[data-fontsize="medium"] .message-text {
+.legal-box h4 {
+    color: var(--text-primary);
+    margin: 20px 0 10px;
     font-size: 15px;
+    font-weight: 600;
 }
 
-body[data-fontsize="large"] .message-text {
-    font-size: 17px;
+.legal-box h4:first-child {
+    margin-top: 0;
+}
+
+.legal-box p {
+    margin-bottom: 12px;
+}
+
+.legal-box ul {
+    margin-bottom: 15px;
+    padding-left: 20px;
+}
+
+.legal-box li {
+    margin-bottom: 6px;
+}
+
+/* Attachment Preview Styles */
+.attachment-preview {
+    padding: 0 12px 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.attachment-preview.hidden {
+    display: none;
+}
+
+.preview-chip {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    max-width: 200px;
+}
+
+.file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.remove-attachment {
+    background: none;
+    border: none;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 0;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color var(--transition-normal);
+}
+
+.remove-attachment:hover {
+    color: #ef4444;
+}
+
+.input-action-btn:hover {
+    color: var(--brand-primary);
+    background: var(--bg-tertiary);
 }

@@ -101,6 +101,8 @@ class Orchestrator:
         session_id: str | None = None,
         user_id: str | None = None,
         project_id: str | None = None,
+        file_data: bytes | None = None,
+        file_name: str | None = None,
     ) -> dict[str, Any]:
         """
         Submit a question for multi-agent debate.
@@ -141,6 +143,8 @@ class Orchestrator:
             result = await self._debate_mgr.run_debate(
                 question=question,
                 memory_context=memory_context,
+                file_data=file_data,
+                file_name=file_name
             )
             answer = result["answer"]
             debug_info = {

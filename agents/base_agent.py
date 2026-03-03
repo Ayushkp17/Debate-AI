@@ -50,7 +50,13 @@ class BaseAgent(ABC):
         self._logger = logging.getLogger(f"agent.{name}")
 
     @abstractmethod
-    async def _call_api(self, prompt: str, system_prompt: str | None = None) -> str:
+    async def _call_api(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        file_data: bytes | None = None,
+        file_name: str | None = None,
+    ) -> str:
         """Make the actual API call. Subclasses implement this."""
         ...
 
@@ -60,6 +66,8 @@ class BaseAgent(ABC):
         context: list[AgentResponse] | None = None,
         round_number: int = 0,
         system_prompt: str | None = None,
+        file_data: bytes | None = None,
+        file_name: str | None = None,
     ) -> AgentResponse:
         """
         Generate a response with retry logic and timeout.
@@ -80,7 +88,12 @@ class BaseAgent(ABC):
             try:
                 self._logger.info(f"[{self.name}] Round {round_number}, attempt {attempt}")
                 content = await asyncio.wait_for(
-                    self._call_api(full_prompt, system_prompt),
+                    self._call_api(
+                        full_prompt,
+                        system_prompt,
+                        file_data=file_data,
+                        file_name=file_name,
+                    ),
                     timeout=self.timeout,
                 )
                 return AgentResponse(

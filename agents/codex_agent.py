@@ -53,13 +53,27 @@ class CodexAgent(BaseAgent):
         )
         self._client = AsyncOpenAI(api_key=settings.openai_api_key)
 
-    async def _call_api(self, prompt: str, system_prompt: str | None = None) -> str:
+    async def _call_api(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        file_data: bytes | None = None,
+        file_name: str | None = None,
+    ) -> str:
         """Call OpenAI API with the Codex system prompt."""
+        user_content = prompt
+        if file_data:
+            try:
+                text_content = file_data.decode("utf-8")
+                user_content = f"{prompt}\n\n[Attached File: {file_name}]\n{text_content}"
+            except UnicodeDecodeError:
+                user_content = f"{prompt}\n\n[Attached binary file: {file_name}]"
+
         response = await self._client.chat.completions.create(
             model=self.model,
             messages=[
                 {"role": "system", "content": system_prompt or _CODEX_SYSTEM_PROMPT},
-                {"role": "user", "content": prompt},
+                {"role": "user", "content": user_content},
             ],
             temperature=0.2,  # low temp for precise review
             max_tokens=2048,

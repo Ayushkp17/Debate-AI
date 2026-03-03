@@ -27,12 +27,25 @@ class APIFreeLLMAgent(BaseAgent):
         self._api_key = settings.apifreellm_api_key
         self._client = httpx.AsyncClient(timeout=90.0)
 
-    async def _call_api(self, prompt: str, system_prompt: str | None = None) -> str:
+    async def _call_api(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        file_data: bytes | None = None,
+        file_name: str | None = None,
+    ) -> str:
         """Call the APIFreeLLM chat endpoint."""
         # Prepend system prompt to the message if provided
         full_message = prompt
+        if file_data:
+            try:
+                text_content = file_data.decode("utf-8")
+                full_message = f"{prompt}\n\n[Attached File: {file_name}]\n{text_content}"
+            except UnicodeDecodeError:
+                full_message = f"{prompt}\n\n[Attached binary file: {file_name}]"
+
         if system_prompt:
-            full_message = f"{system_prompt}\n\n{prompt}"
+            full_message = f"{system_prompt}\n\n{full_message}"
 
         headers = {
             "Content-Type": "application/json",

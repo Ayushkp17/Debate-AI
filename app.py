@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, File, UploadFile, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -263,28 +263,43 @@ async def get_me(user: dict = Depends(get_current_user)):
 
 @app.post("/ask", response_model=AskResponse)
 async def ask_question(
-    req: AskRequest,
+    question: str = Form(...),
+    session_id: str | None = Form(None),
+    project_id: str | None = Form(None),
+    file: UploadFile | None = File(None),
     user: dict = Depends(get_current_user),
 ):
-    """Submit a question for multi-agent debate."""
+    """Submit a question for multi-agent debate (supports file attachment)."""
     assert _orchestrator
     store = _orchestrator._store
 
     # Verify session ownership if continuing a session
-    if req.session_id:
-        owner = await _orchestrator.get_session_owner(req.session_id)
+    if session_id:
+        owner = await _orchestrator.get_session_owner(session_id)
         if owner and owner != user["user_id"]:
             raise HTTPException(status_code=403, detail="Not your session")
 
     # If project has custom instructions, prepend them
-    question = req.question
-    if req.project_id:
-        instructions = await store.get_project_instructions(req.project_id)
+    full_question = question
+    if project_id:
+        instructions = await store.get_project_instructions(project_id)
         if instructions:
-            question = f"[Project Instructions: {instructions}]\n\n{req.question}"
+            full_question = f"[Project Instructions: {instructions}]\n\n{question}"
+
+    # Handle file data
+    file_data = None
+    file_name = None
+    if file:
+        file_data = await file.read()
+        file_name = file.filename
 
     result = await _orchestrator.ask(
-        question, req.session_id, user_id=user["user_id"], project_id=req.project_id,
+        full_question,
+        session_id,
+        user_id=user["user_id"],
+        project_id=project_id,
+        file_data=file_data,
+        file_name=file_name
     )
     return AskResponse(**result)
 
