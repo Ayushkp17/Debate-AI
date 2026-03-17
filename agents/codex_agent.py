@@ -53,23 +53,84 @@ class CodexAgent(BaseAgent):
         )
         self._client = AsyncOpenAI(api_key=settings.openai_api_key)
 
+    async def review(
+        self,
+        question: str,
+        answer: str,
+        image_base64: str | None = None,
+        file_name: str | None = None,
+        api_key: str | None = None,
+    ) -> BugReport:
+        """Analyze code for potential bugs using a targeted prompt."""
+        review_prompt = (
+            f"Review the following code for bugs, security issues, and performance bottlenecks:\n\n"
+            f"Question/Context: {question}\n\n"
+            f"Proposed Answer: {answer}\n\n"
+        )
+        if file_name:
+            review_prompt += f"[Context File: {file_name}]\n"
+
+        raw_response = await self._call_api(
+            review_prompt,
+            system_prompt=_CODEX_SYSTEM_PROMPT,
+            image_base64=image_base64,
+            file_name=file_name,
+            api_key=api_key
+        )
+
+        try:
+            data = json.loads(raw_response)
+            return BugReport(
+                has_bugs=data.get("has_bugs", False),
+                bugs=data.get("bugs", []),
+                severity=data.get("severity", "none"),
+                summary=data.get("summary", ""),
+                suggestions=data.get("suggestions", []),
+            )
+        except Exception as e:
+            return BugReport(
+                has_bugs=False,
+                summary=f"Could not parse review response: {str(e)}",
+            )
+
     async def _call_api(
         self,
         prompt: str,
         system_prompt: str | None = None,
-        file_data: bytes | None = None,
+        image_base64: str | None = None,
         file_name: str | None = None,
+        api_key: str | None = None,
     ) -> str:
         """Call OpenAI API with the Codex system prompt."""
         user_content = prompt
-        if file_data:
-            try:
-                text_content = file_data.decode("utf-8")
-                user_content = f"{prompt}\n\n[Attached File: {file_name}]\n{text_content}"
-            except UnicodeDecodeError:
-                user_content = f"{prompt}\n\n[Attached binary file: {file_name}]"
+        if image_base64:
+            import base64
+            ext = (file_name or "").lower().split(".")[-1].strip()
+            self._logger.info(f"[{self.name}] Image/File received: '{file_name}', Ext: '{ext}'")
+            
+            if ext in ["png", "jpg", "jpeg", "webp"]:
+                self._logger.info(f"[{self.name}] Using vision block for image/{ext}")
+                user_content = [
+                    {"type": "text", "text": prompt},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/{ext if ext != 'jpg' else 'jpeg'};base64,{image_base64}"},
+                    },
+                ]
+            else:
+                self._logger.info(f"[{self.name}] Extension '{ext}' not in vision list, using fallback.")
+                try:
+                    text_content = base64.b64decode(image_base64).decode("utf-8")
+                    user_content = f"{prompt}\n\n[Attached File: {file_name}]\n{text_content}"
+                except (UnicodeDecodeError, Exception):
+                    user_content = f"{prompt}\n\n[Attached binary file: {file_name}]"
 
-        response = await self._client.chat.completions.create(
+        # Use per-request client if api_key is provided
+        client = self._client
+        if api_key:
+            client = AsyncOpenAI(api_key=api_key)
+
+        response = await client.chat.completions.create(
             model=self.model,
             messages=[
                 {"role": "system", "content": system_prompt or _CODEX_SYSTEM_PROMPT},
@@ -81,7 +142,16 @@ class CodexAgent(BaseAgent):
         )
         return response.choices[0].message.content or "{}"
 
-    async def review(self, content: str, original_question: str = "") -> BugReport:
+    def set_api_key(self, api_key: str) -> None:
+        """Update the OpenAI API key."""
+        self._client = AsyncOpenAI(api_key=api_key)
+
+    async def review(
+        self,
+        content: str,
+        original_question: str = "",
+        api_key: str | None = None
+    ) -> BugReport:
         """
         Review content for bugs and issues.
 
@@ -97,7 +167,11 @@ class CodexAgent(BaseAgent):
             f"Response to review:\n{content}"
         )
 
-        response = await self.generate(prompt=prompt, system_prompt=_CODEX_SYSTEM_PROMPT)
+        response = await self.generate(
+            prompt=prompt,
+            system_prompt=_CODEX_SYSTEM_PROMPT,
+            api_key=api_key
+        )
 
         if response.is_error:
             return BugReport(

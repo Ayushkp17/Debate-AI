@@ -36,6 +36,7 @@ let projectSort = 'recent';
 let isWaiting = false;
 let projects = [];
 let allSessions = [];
+let keyToDelete = null; // Stores agent name for custom deletion modal
 
 // ── DOM Elements ────────────────────────────────────────────────────
 
@@ -66,20 +67,15 @@ const deleteModalTitle = document.getElementById('deleteModalTitle');
 const deleteModalDesc = document.getElementById('deleteModalDesc');
 const deleteModalConfirm = document.getElementById('deleteModalConfirm');
 const deleteModalCancel = document.getElementById('deleteModalCancel');
+const logoutBtn = document.getElementById('logoutBtn');
 let deleteCallback = null;
 
-// ── Group Chat Elements ─────────────────────────────────────────────
-const startGroupChatBtnMenu = document.getElementById('startGroupChatBtnMenu');
-const groupChatStartModalOverlay = document.getElementById('groupChatStartModalOverlay');
-const groupChatCancelClose = document.getElementById('groupChatCancelClose');
-const groupChatCancel = document.getElementById('groupChatCancel');
-const groupChatConfirm = document.getElementById('groupChatConfirm');
+// ── Move to Project Modal Elements ───────────────────────────────────
+const moveProjectModalOverlay = document.getElementById('moveProjectModalOverlay');
+const moveProjectModalClose = document.getElementById('moveProjectModalClose');
+const moveProjectList = document.getElementById('moveProjectList');
+const moveToProjectBtn = document.getElementById('moveToProjectBtn');
 
-const groupLinkModalOverlay = document.getElementById('groupLinkModalOverlay');
-const groupLinkCancelClose = document.getElementById('groupLinkCancelClose');
-const groupLinkCancel = document.getElementById('groupLinkCancel');
-const groupLinkCopy = document.getElementById('groupLinkCopy');
-const groupLinkInput = document.getElementById('groupLinkInput');
 
 // ── Initialize ──────────────────────────────────────────────────────
 
@@ -90,9 +86,12 @@ document.addEventListener('DOMContentLoaded', () => {
     initTheme();
 
     fetch(`${API_BASE}/auth/me`, { headers: authHeaders() })
-        .then(res => { if (!res.ok) { logout(); return; } return res.json(); })
+        .then(res => {
+            if (res.status === 401) { logout(); }
+            if (res.ok) return res.json();
+        })
         .then(user => { if (user) setupUserProfile(user); })
-        .catch(() => logout());
+        .catch(err => console.warn('Auth verification skipped (likely network issue):', err));
 
     loadProjects();
     loadSessions();
@@ -159,6 +158,15 @@ function setupEventListeners() {
     headerLogoWrapSlim?.addEventListener('click', toggleSidebar);
     sidebarOverlay.addEventListener('click', () => sidebar.classList.remove('open'));
 
+    logoutBtn?.addEventListener('click', () => {
+        showDeleteModal(
+            'Logout',
+            'Are you sure you want to sign out of your account?',
+            logout,
+            'Logout'
+        );
+    });
+
     // Delete Modal Events
     deleteModalCancel?.addEventListener('click', () => {
         deleteModalOverlay.classList.add('hidden');
@@ -173,94 +181,25 @@ function setupEventListeners() {
         deleteCallback = null;
     });
 
-    function showDeleteModal(title, desc, onConfirm) {
+    function showDeleteModal(title, desc, onConfirm, confirmText = 'Delete') {
         if (deleteModalTitle) deleteModalTitle.textContent = title;
         if (deleteModalDesc) deleteModalDesc.textContent = desc;
+        if (deleteModalConfirm) deleteModalConfirm.textContent = confirmText;
+
+        // Handle button styles
+        if (deleteModalConfirm) {
+            if (confirmText === 'Logout') {
+                deleteModalConfirm.style.background = 'var(--accent-primary)';
+            } else {
+                deleteModalConfirm.style.background = '#ff4d4d';
+            }
+        }
+
         deleteCallback = onConfirm;
         deleteModalOverlay?.classList.remove('hidden');
     }
     window.showDeleteModal = showDeleteModal; // Export for global use if needed
 
-    // Group Chat Events
-    const hideGroupChatModals = () => {
-        groupChatStartModalOverlay?.classList.add('hidden');
-        groupLinkModalOverlay?.classList.add('hidden');
-    };
-
-    startGroupChatBtnMenu?.addEventListener('click', () => {
-        const optionsMenu = document.getElementById('optionsMenu');
-        if (optionsMenu) optionsMenu.classList.add('hidden');
-        groupChatStartModalOverlay?.classList.remove('hidden');
-    });
-
-    groupChatCancelClose?.addEventListener('click', hideGroupChatModals);
-    groupChatCancel?.addEventListener('click', hideGroupChatModals);
-
-    groupChatConfirm?.addEventListener('click', () => {
-        groupChatStartModalOverlay?.classList.add('hidden');
-        groupLinkModalOverlay?.classList.remove('hidden');
-    });
-
-    groupLinkCancelClose?.addEventListener('click', hideGroupChatModals);
-    groupLinkCancel?.addEventListener('click', hideGroupChatModals);
-
-    groupLinkCopy?.addEventListener('click', () => {
-        if (groupLinkInput) {
-            groupLinkInput.select();
-            document.execCommand('copy');
-        }
-
-        hideGroupChatModals();
-
-        const now = new Date();
-        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-        const noticeHTML = `
-            <div class="group-chat-notice">
-                <div class="group-chat-time">Today ${timeString}</div>
-                <div>You started the group chat with a group link.</div>
-                <div>Your personal AI memory is never used in group chats.</div>
-                <button class="invite-btn" onclick="document.getElementById('groupLinkModalOverlay').classList.remove('hidden')">Invite with link</button>
-            </div>
-        `;
-
-        if (messagesEl && messagesContainer) {
-            messagesEl.insertAdjacentHTML('beforeend', noticeHTML);
-            messagesContainer.scrollTo({ top: messagesContainer.scrollHeight, behavior: 'smooth' });
-        }
-    });
-
-    const groupLinkOptionsBtn = document.getElementById('groupLinkOptionsBtn');
-    const groupLinkDropdown = document.getElementById('groupLinkDropdown');
-    const resetLinkBtn = document.getElementById('resetLinkBtn');
-    const deleteLinkBtn = document.getElementById('deleteLinkBtn');
-
-    groupLinkOptionsBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        groupLinkDropdown?.classList.toggle('hidden');
-    });
-
-    // Close dropdown on outside click
-    document.addEventListener('click', (e) => {
-        if (!groupLinkOptionsBtn?.contains(e.target) && !groupLinkDropdown?.contains(e.target)) {
-            groupLinkDropdown?.classList.add('hidden');
-        }
-    });
-
-    resetLinkBtn?.addEventListener('click', () => {
-        if (groupLinkInput) {
-            groupLinkInput.value = 'https://debate.ai/gg/' + Math.random().toString(36).substr(2, 16);
-        }
-        groupLinkDropdown?.classList.add('hidden');
-    });
-
-    deleteLinkBtn?.addEventListener('click', () => {
-        if (groupLinkInput) {
-            groupLinkInput.value = '';
-        }
-        hideGroupChatModals();
-        groupLinkDropdown?.classList.add('hidden');
-    });
 
 
     // Sidebar Section Toggles
@@ -674,14 +613,20 @@ async function openProjectChat(sessionId) {
 }
 
 async function deleteProjectChat(sessionId) {
-    if (!confirm('Delete this chat?')) return;
-    try {
-        await fetch(`${API_BASE}/sessions/${sessionId}`, {
-            method: 'DELETE', headers: authHeaders(),
-        });
-        await loadSessions();
-        renderProjectChatList(currentProjectId);
-    } catch (err) { console.error('Delete project chat error:', err); }
+    const s = allSessions.find(sess => sess.id === sessionId);
+    const title = 'Delete chat?';
+    const desc = `This will permanently delete "${s ? s.title : 'this chat'}" and its history. This action cannot be undone.`;
+
+    window.showDeleteModal(title, desc, async () => {
+        try {
+            await fetch(`${API_BASE}/sessions/${sessionId}`, {
+                method: 'DELETE', headers: authHeaders(),
+            });
+            await loadSessions();
+            if (currentProjectId) renderProjectChatList(currentProjectId);
+            if (sessionId === currentSessionId) startNewChat();
+        } catch (err) { console.error('Delete project chat error:', err); }
+    });
 }
 
 function startNewProjectChat() {
@@ -773,9 +718,16 @@ async function deleteProject(projectId) {
             await fetch(`${API_BASE}/projects/${projectId}`, {
                 method: 'DELETE', headers: authHeaders(),
             });
-            if (currentProjectId === projectId) currentProjectId = null;
-            await loadProjects();
-            await loadSessions();
+
+            // Check if active chat belongs to this project
+            const activeSessionInProject = allSessions.find(s => s.id === currentSessionId && s.project_id === projectId);
+
+            if (currentProjectId === projectId || activeSessionInProject) {
+                startNewChat();
+            } else {
+                await loadProjects();
+                await loadSessions();
+            }
         } catch (err) { console.error('Delete project error:', err); }
     });
 }
@@ -852,6 +804,7 @@ function startNewChat() {
     clearMessages();
     showWelcome(true);
     loadSessions();
+    loadProjects();
     questionInput.focus();
     sidebar.classList.remove('open');
 }
@@ -964,7 +917,7 @@ function renderHistory(history) {
 
     history.forEach(msg => {
         if (msg.role === 'user') {
-            appendUserMessage(msg.content);
+            appendUserMessage(msg.content, msg.metadata);
         } else if (msg.role === 'assistant') {
             appendAssistantMessage(msg.content, msg.metadata);
         }
@@ -973,19 +926,34 @@ function renderHistory(history) {
     scrollToBottom();
 }
 
-function appendUserMessage(content) {
+function appendUserMessage(content, metadata = null) {
     showWelcome(false);
     const msgEl = document.createElement('div');
     msgEl.className = 'message user';
+
+    let attachmentHtml = '';
+    if (metadata && metadata.attachment) {
+        attachmentHtml = `
+            <div class="message-attachment">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/>
+                </svg>
+                <span>${escapeHtml(metadata.attachment.name)}</span>
+            </div>
+        `;
+    }
+
     msgEl.innerHTML = `
         <div class="message-avatar">You</div>
         <div class="message-content">
             <div class="message-role">You</div>
             <div class="message-text">${escapeHtml(content)}</div>
+            ${attachmentHtml}
         </div>
     `;
     messagesEl.appendChild(msgEl);
     scrollToBottom();
+    return msgEl;
 }
 
 function appendAssistantMessage(content, debug) {
@@ -1079,6 +1047,20 @@ function scrollToBottom() {
     });
 }
 
+// Utility to convert file to Base64
+function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => {
+            // Remove the "data:*/*;base64," prefix
+            const base64 = reader.result.split(',')[1];
+            resolve(base64);
+        };
+        reader.onerror = error => reject(error);
+    });
+}
+
 // ═══════════════════════════════════════════════════════════════════
 // SUBMIT / API
 // ═══════════════════════════════════════════════════════════════════
@@ -1092,8 +1074,9 @@ async function handleSubmit(e) {
     questionInput.value = '';
     autoResizeTextarea();
 
-    // Show user message
-    appendUserMessage(question);
+    // Show user message with attachment info
+    const file = fileAttachment?.files[0];
+    const userMsgEl = appendUserMessage(question, file ? { attachment: { name: file.name } } : null);
 
     // Set waiting state
     isWaiting = true;
@@ -1102,30 +1085,38 @@ async function handleSubmit(e) {
     showThinking();
 
     try {
-        const formData = new FormData();
-        formData.append('question', question);
-        if (currentSessionId) formData.append('session_id', currentSessionId);
-        if (currentProjectId) formData.append('project_id', currentProjectId);
+        const payload = {
+            question: question,
+        };
+        if (currentSessionId) payload.session_id = currentSessionId;
+        if (currentProjectId) payload.project_id = currentProjectId;
 
-        const file = fileAttachment?.files[0];
         if (file) {
-            formData.append('file', file);
+            payload.image = await fileToBase64(file);
+            payload.file_name = file.name;
         }
 
         const res = await fetch(`${API_BASE}/ask`, {
             method: 'POST',
             headers: {
-                // 'Content-Type': 'multipart/form-data' is handled by the browser for FormData
                 ...authHeaders(),
+                'Content-Type': 'application/json',
             },
-            body: formData,
+            body: JSON.stringify(payload),
         });
 
         if (res.status === 401) { logout(); return; }
 
         if (!res.ok) {
-            const err = await res.json().catch(() => ({ detail: 'Server error' }));
-            throw new Error(err.detail || `HTTP ${res.status}`);
+            let detail = 'Server error';
+            try {
+                const err = await res.json();
+                detail = err.detail || detail;
+            } catch (e) {
+                const text = await res.text().catch(() => '');
+                detail = text.slice(0, 200) || `HTTP ${res.status}`;
+            }
+            throw new Error(detail);
         }
 
         const data = await res.json();
@@ -1134,7 +1125,6 @@ async function handleSubmit(e) {
         currentSessionId = data.session_id;
         await loadSessions();
 
-        // If inside a project, refresh the project chat list so new chat appears
         if (currentProjectId) {
             renderProjectChatList(currentProjectId);
         }
@@ -1146,7 +1136,14 @@ async function handleSubmit(e) {
     } catch (err) {
         console.error('Ask error:', err);
         hideThinking();
-        appendSystemMessage(`Error: ${err.message}`);
+
+        if (err.message.includes('No API keys found')) {
+            // Remove the user message from UI if keys were missing (not stored)
+            if (userMsgEl) userMsgEl.remove();
+            showApiKeyPrompt();
+        } else {
+            appendSystemMessage(`Error: ${err.message}`);
+        }
     } finally {
         isWaiting = false;
         sendBtn.disabled = false;
@@ -1353,51 +1350,71 @@ function shareChat() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// MOVE TO PROJECT (submenu)
+// MOVE TO PROJECT MODAL
 // ═══════════════════════════════════════════════════════════════════
 
-function populateMoveToProjectMenu() {
-    const menu = document.getElementById('moveToProjectMenu');
-    if (!menu) return;
+function openMoveToProjectModal() {
+    if (!moveProjectModalOverlay || !moveProjectList) return;
+    if (!currentSessionId) { showToast('No active chat', 'error'); return; }
 
-    // Keep the first "No project" option, rebuild the rest
-    const firstItem = menu.querySelector('[data-project-id=""]');
-    menu.innerHTML = '';
-    if (firstItem) menu.appendChild(firstItem);
+    // Close options menu if open
+    document.getElementById('optionsMenu')?.classList.add('hidden');
 
+    // Populate list
+    moveProjectList.innerHTML = '';
+
+    // Add "No Project" option
+    const noProjectBtn = document.createElement('button');
+    noProjectBtn.className = 'project-picker-item';
+    noProjectBtn.style = 'display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 8px; color: var(--text-primary); cursor: pointer; text-align: left; transition: all 0.2s;';
+    noProjectBtn.innerHTML = `
+        <div style="width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--text-secondary);"></div>
+        <span>No project (Unassign)</span>
+    `;
+    noProjectBtn.addEventListener('mouseenter', () => noProjectBtn.style.background = 'var(--surface-glass-hover)');
+    noProjectBtn.addEventListener('mouseleave', () => noProjectBtn.style.background = 'var(--bg-secondary)');
+    noProjectBtn.addEventListener('click', () => assignProjectToSession(null));
+    moveProjectList.appendChild(noProjectBtn);
+
+    // Add each project
     projects.forEach(p => {
         const btn = document.createElement('button');
-        btn.className = 'dropdown-item';
-        btn.dataset.projectId = p.id;
+        btn.className = 'project-picker-item';
+        btn.style = 'display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 8px; color: var(--text-primary); cursor: pointer; text-align: left; transition: all 0.2s;';
         btn.innerHTML = `
-            <span class="project-color" style="background:${p.color}; width:8px; height:8px; border-radius:2px; display:inline-block; margin-right:4px;"></span>
-            <span>${escapeHtml(p.name)}</span>`;
-        menu.appendChild(btn);
+            <div style="width: 12px; height: 12px; border-radius: 50%; background: ${p.color};"></div>
+            <span>${escapeHtml(p.name)}</span>
+        `;
+        btn.addEventListener('mouseenter', () => btn.style.background = 'var(--surface-glass-hover)');
+        btn.addEventListener('mouseleave', () => btn.style.background = 'var(--bg-secondary)');
+        btn.addEventListener('click', () => assignProjectToSession(p.id));
+        moveProjectList.appendChild(btn);
     });
 
-    // Wire clicks
-    menu.querySelectorAll('[data-project-id]').forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            if (!currentSessionId) { showToast('No active chat', 'error'); return; }
-            const projectId = btn.dataset.projectId || null;
-            try {
-                const res = await fetch(`${API_BASE}/sessions/${currentSessionId}/project`, {
-                    method: 'PUT',
-                    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ project_id: projectId }),
-                });
-                if (!res.ok) throw new Error('Failed');
-                document.getElementById('optionsMenu')?.classList.add('hidden');
-                await loadSessions();
-                await loadProjects();
-                const name = projectId ? (projects.find(p => p.id === projectId)?.name || 'project') : 'Chats';
-                showToast(`Moved to ${name}`, 'success');
-            } catch {
-                showToast('Could not move chat', 'error');
-            }
+    moveProjectModalOverlay.classList.remove('hidden');
+}
+
+async function assignProjectToSession(projectId) {
+    if (!currentSessionId) return;
+
+    try {
+        const res = await fetch(`${API_BASE}/sessions/${currentSessionId}/project`, {
+            method: 'PUT',
+            headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+            body: JSON.stringify({ project_id: projectId }),
         });
-    });
+
+        if (!res.ok) throw new Error('Failed');
+
+        moveProjectModalOverlay.classList.add('hidden');
+        await loadSessions();
+        await loadProjects();
+
+        const name = projectId ? (projects.find(p => p.id === projectId)?.name || 'project') : 'Chats';
+        showToast(`Moved to ${name}`, 'success');
+    } catch {
+        showToast('Could not move chat', 'error');
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1569,6 +1586,205 @@ async function clearAllChats() {
     );
 }
 
+async function fetchUserKeys() {
+    try {
+        const res = await fetch(`${API_BASE}/auth/keys`, {
+            headers: authHeaders(),
+        });
+        if (res.status === 401) { logout(); return; }
+        if (!res.ok) throw new Error('Failed to fetch keys');
+        const keys = await res.json();
+        renderUserKeysList(keys);
+    } catch (err) {
+        console.error('Fetch keys error:', err);
+    }
+}
+
+function renderUserKeysList(keys) {
+    const list = document.getElementById('userKeysList');
+    const debuggerStatus = document.getElementById('debuggerStatus');
+    if (!list) return;
+
+    // Filter debugger key
+    const agentKeys = keys.filter(k => k.agent_name !== 'debugger');
+    const debuggerKey = keys.find(k => k.agent_name === 'debugger');
+
+    if (agentKeys.length === 0) {
+        list.innerHTML = '<div style="color: var(--text-tertiary); font-style: italic; font-size: 13px;">No personal API keys saved.</div>';
+    } else {
+        list.innerHTML = agentKeys.map(k => `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--bg-surface); border-radius: 8px; margin-bottom: 8px; border: 1px solid var(--border-color);">
+                <div>
+                    <div style="font-weight: 600; text-transform: capitalize; color: var(--text-primary);">${k.agent_name}</div>
+                    <div style="font-size: 11px; color: var(--text-tertiary);">Key: ••••••••••••••••</div>
+                </div>
+                <button class="key-delete" onclick="deleteUserKey('${k.agent_name}')" title="Delete Key" style="color: var(--status-error, #ef4444); background: none; border: none; cursor: pointer; padding: 4px; display: flex; align-items: center; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                    </svg>
+                </button>
+            </div>
+        `).join('');
+    }
+
+    if (debuggerStatus) {
+        if (debuggerKey) {
+            debuggerStatus.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(var(--accent-primary-rgb), 0.1); border-radius: 8px; border: 1px solid var(--accent-primary);">
+                    <div>
+                        <div style="font-weight: 600; color: var(--accent-primary);">Debugger Active</div>
+                        <div style="font-size: 11px; color: var(--text-tertiary);">OpenAI Key: ••••••••••••••••</div>
+                    </div>
+                    <button class="key-delete" onclick="deleteUserKey('debugger')" title="Delete Debugger Key" style="color: var(--status-error, #ef4444); background: none; border: none; cursor: pointer; padding: 4px; display: flex; align-items: center; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                        </svg>
+                    </button>
+                </div>
+            `;
+        } else {
+            debuggerStatus.innerHTML = '<div style="color: var(--text-tertiary); font-style: italic; font-size: 13px;">Debugger is currently disabled (No API key).</div>';
+        }
+    }
+}
+
+async function saveDebuggerKey() {
+    const key = document.getElementById('debuggerApiKeyInput').value.trim();
+
+    if (!key) {
+        showToast('Please enter an OpenAI API key for the debugger', 'error');
+        return;
+    }
+
+    const saveBtn = document.getElementById('saveDebuggerKeyBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+
+    try {
+        const res = await fetch(`${API_BASE}/auth/keys`, {
+            method: 'POST',
+            headers: {
+                ...authHeaders(),
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ agent_name: 'debugger', api_key: key })
+        });
+
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.detail || 'Failed to save debugger key');
+        }
+
+        showToast(`Debugger key saved successfully`, 'success');
+        document.getElementById('debuggerApiKeyInput').value = '';
+        console.log('Debugger key saved, fetching updated keys...');
+        fetchUserKeys();
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save';
+    }
+}
+
+async function saveUserKey() {
+    const agent = document.getElementById('keyModelSelect').value;
+    const key = document.getElementById('userApiKeyInput').value.trim();
+
+    if (!key) {
+        showToast('Please enter an API key', 'error');
+        return;
+    }
+
+    const saveBtn = document.getElementById('saveUserKeyBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+
+    try {
+        const res = await fetch(`${API_BASE}/auth/keys`, {
+            method: 'POST',
+            headers: {
+                ...authHeaders(),
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ agent_name: agent, api_key: key })
+        });
+
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.detail || 'Failed to save key');
+        }
+
+        showToast(`${agent.charAt(0).toUpperCase() + agent.slice(1)} key saved`, 'success');
+        document.getElementById('userApiKeyInput').value = '';
+        fetchUserKeys();
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save';
+    }
+}
+
+async function deleteUserKey(agentName) {
+    keyToDelete = agentName;
+    const modal = document.getElementById('deleteConfirmModalOverlay');
+    const desc = document.getElementById('deleteConfirmDesc');
+    
+    if (desc) {
+        desc.textContent = `Are you sure you want to delete the API key for ${agentName.charAt(0).toUpperCase() + agentName.slice(1)}? This action cannot be undone.`;
+    }
+    
+    modal?.classList.remove('hidden');
+}
+
+async function executeDeleteUserKey() {
+    if (!keyToDelete) return;
+    
+    const agentName = keyToDelete;
+    const modal = document.getElementById('deleteConfirmModalOverlay');
+    const deleteBtn = document.getElementById('deleteConfirmBtn');
+    
+    try {
+        if (deleteBtn) {
+            deleteBtn.disabled = true;
+            deleteBtn.textContent = 'Deleting...';
+        }
+
+        const res = await fetch(`${API_BASE}/auth/keys?agent_name=${agentName}`, {
+            method: 'DELETE',
+            headers: authHeaders(),
+        });
+
+        if (!res.ok) {
+            const errData = await res.json();
+            throw new Error(errData.detail || 'Failed to delete key');
+        }
+
+        const data = await res.json();
+        showToast(data.message || `${agentName.charAt(0).toUpperCase() + agentName.slice(1)} key deleted`, 'info');
+        
+        modal?.classList.add('hidden');
+        keyToDelete = null;
+        fetchUserKeys();
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        if (deleteBtn) {
+            deleteBtn.disabled = false;
+            deleteBtn.textContent = 'Delete';
+        }
+    }
+}
+
+function showApiKeyPrompt() {
+    document.getElementById('apiKeyPromptModalOverlay')?.classList.remove('hidden');
+}
+
+function closeApiKeyPrompt() {
+    document.getElementById('apiKeyPromptModalOverlay')?.classList.add('hidden');
+}
+
 // ═══════════════════════════════════════════════════════════════════
 // KEYBOARD SHORTCUTS
 // ═══════════════════════════════════════════════════════════════════
@@ -1582,6 +1798,7 @@ document.addEventListener('keydown', (e) => {
         const modals = [
             'settingsModalOverlay', 'renameModalOverlay', 'searchModalOverlay',
             'deleteModalOverlay', 'projectModalOverlay', 'groupChatStartModalOverlay', 'groupLinkModalOverlay',
+            'apiKeyModalOverlay', 'apiKeyPromptModalOverlay'
         ];
         modals.forEach(id => {
             const el = document.getElementById(id);
@@ -1712,21 +1929,80 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.target === e.currentTarget) closeRenameModal();
     });
 
-    // Move to project: populate when dropdown opens
+    // Move to project: open modal or update labels
     document.getElementById('optionsBtn')?.addEventListener('click', () => {
-        populateMoveToProjectMenu();
         updatePinLabel();
         updateArchiveLabel();
     }, true); // capture phase to run before the existing listener hides menu
 
-    // Attach button (UI stub with toast)
-    document.getElementById('attachBtn')?.addEventListener('click', () => {
-        showToast('File attachment coming soon!', 'info');
+    moveToProjectBtn?.addEventListener('click', openMoveToProjectModal);
+
+    moveProjectModalClose?.addEventListener('click', () => {
+        moveProjectModalOverlay?.classList.add('hidden');
     });
+
+    moveProjectModalOverlay?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) {
+            moveProjectModalOverlay?.classList.add('hidden');
+        }
+    });
+
+    // Attach button (UI stub with toast)
+    // Attach button functionality is handled in setupEventListeners
 
     // Initial archived count
     updateArchivedCount();
+
+    // API Keys logic
+    document.getElementById('apiKeyBtn')?.addEventListener('click', () => {
+        document.getElementById('apiKeyModalOverlay')?.classList.remove('hidden');
+        fetchUserKeys();
+    });
+
+    document.getElementById('apiKeyModalClose')?.addEventListener('click', () => {
+        document.getElementById('apiKeyModalOverlay')?.classList.add('hidden');
+    });
+
+    document.getElementById('apiKeyModalOverlay')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) {
+            document.getElementById('apiKeyModalOverlay')?.classList.add('hidden');
+        }
+    });
+
+    document.getElementById('saveUserKeyBtn')?.addEventListener('click', saveUserKey);
+    document.getElementById('saveDebuggerKeyBtn')?.addEventListener('click', saveDebuggerKey);
+
+    // API Key Prompt Modal
+    document.getElementById('apiKeyPromptModalClose')?.addEventListener('click', closeApiKeyPrompt);
+    document.getElementById('apiKeyPromptCancel')?.addEventListener('click', closeApiKeyPrompt);
+    document.getElementById('apiKeyPromptAdd')?.addEventListener('click', () => {
+        closeApiKeyPrompt();
+        document.getElementById('apiKeyModalOverlay')?.classList.remove('hidden');
+        fetchUserKeys();
+    });
+    document.getElementById('apiKeyPromptModalOverlay')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeApiKeyPrompt();
+    });
+
+    // Custom Delete Confirmation Modal
+    document.getElementById('deleteConfirmCancel')?.addEventListener('click', () => {
+        document.getElementById('deleteConfirmModalOverlay')?.classList.add('hidden');
+        keyToDelete = null;
+    });
+
+    document.getElementById('deleteConfirmBtn')?.addEventListener('click', executeDeleteUserKey);
+
+    document.getElementById('deleteConfirmModalOverlay')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) {
+            document.getElementById('deleteConfirmModalOverlay')?.classList.add('hidden');
+            keyToDelete = null;
+        }
+    });
 });
+
+// Make globally available
+window.deleteUserKey = deleteUserKey;
+window.fetchUserKeys = fetchUserKeys;
 
 // Make renderArchivedList globally available for inline onclick
 window.renderArchivedList = renderArchivedList;

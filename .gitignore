@@ -1,8 +1,10 @@
 # Environment & Secrets
 .env
+.env.*
+!.env.example
 *.key
 
-# Python
+# Python / Cache
 __pycache__/
 *.py[cod]
 *$py.class
@@ -11,35 +13,41 @@ __pycache__/
 dist/
 build/
 *.egg
+.mypy_cache/
+.pytest_cache/
+.pyre/
 
 # Virtual environments
 venv/
 .venv/
 env/
 
-# Database
-data/*.db
-data/*.db-journal
-
-# IDE
+# IDE & OS
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Logs
+# Logs & Error Reports
 *.log
 logs/
+*.txt
+!tests/
 
 # Node / Next.js
 node_modules/
 .next/
 debate-ui/
 
-# SQLite runtime
+# Database / Storage
 data/*.db*
+data/*.db-journal
+
+# Diagnostics & Debug Scripts
+debug_keys.py
+diag_*.py
+simulate_chat.py
+test_*.py

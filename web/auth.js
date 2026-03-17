@@ -1,3 +1,4 @@
+// @ts-nocheck
 /* ═══════════════════════════════════════════════════════════════════
    Debate AI — Auth Page Logic
    ═══════════════════════════════════════════════════════════════════ */
@@ -30,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .then(res => {
                 if (res.ok) {
                     window.location.href = '/web/index.html';
-                } else {
+                } else if (res.status === 401) {
                     localStorage.removeItem('auth_token');
                     localStorage.removeItem('auth_user');
                 }

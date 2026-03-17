@@ -1,0 +1,26 @@
+{
+  "name": "multi_agent_model",
+  "version": "1.0.0",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ayushkp17/Debate-AI.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Ayushkp17/Debate-AI/issues"
+  },
+  "homepage": "https://github.com/Ayushkp17/Debate-AI#readme",
+  "description": "",
+  "dependencies": {
+    "eslint": "^10.0.3"
+  }
+}

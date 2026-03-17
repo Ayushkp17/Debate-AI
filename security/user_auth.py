@@ -34,7 +34,7 @@ def verify_password(password: str, hashed: str) -> bool:
 
 # ── JWT Tokens ───────────────────────────────────────────────────────
 
-def create_access_token(user_id: str, username: str, expires_hours: int = 24) -> str:
+def create_access_token(user_id: str, username: str, expires_hours: int = 8760) -> str:
     """Create a JWT access token."""
     settings = get_settings()
     payload = {

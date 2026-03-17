@@ -37,8 +37,9 @@ class GeminiAgent(BaseAgent):
         self,
         prompt: str,
         system_prompt: str | None = None,
-        file_data: bytes | None = None,
+        image_base64: str | None = None,
         file_name: str | None = None,
+        api_key: str | None = None,
     ) -> str:
         """Call the Gemini API (multimodal)."""
         generation_config = GenerationConfig(
@@ -46,22 +47,36 @@ class GeminiAgent(BaseAgent):
             max_output_tokens=4096,
         )
 
-        # Gemini uses system_instruction on the model
-        if system_prompt:
-            model = GenerativeModel(
+        # Use per-request configuration if api_key is provided
+        model_instance = self._model
+        if api_key:
+            from google import generativeai as per_request_genai
+            per_request_genai.configure(api_key=api_key)
+            model_instance = per_request_genai.GenerativeModel(
+                self.model,
+                system_instruction=system_prompt if system_prompt else None
+            )
+        elif system_prompt:
+            model_instance = GenerativeModel(
                 self.model,
                 system_instruction=system_prompt,
             )
-        else:
-            model = self._model
 
         content: list[Any] = [prompt]
-        if file_data:
-            # Check if it's an image
-            ext = (file_name or "").lower().split(".")[-1]
+        if image_base64:
+            import base64
+            file_data = base64.b64decode(image_base64)
+            ext = (file_name or "").lower().split(".")[-1].strip()
+            self._logger.info(f"[{self.name}] Image/File received: '{file_name}', Ext: '{ext}'")
+            
             if ext in ["png", "jpg", "jpeg", "webp"]:
+                self._logger.info(f"[{self.name}] Processing as image/{ext}")
                 content.append({"mime_type": f"image/{ext if ext != 'jpg' else 'jpeg'}", "data": file_data})
+            elif ext == "pdf":
+                self._logger.info(f"[{self.name}] Processing as PDF")
+                content.append({"mime_type": "application/pdf", "data": file_data})
             else:
+                self._logger.info(f"[{self.name}] Unrecognized extension '{ext}', attempting text decode fallback")
                 # Treat as text file
                 try:
                     text_content = file_data.decode("utf-8")
@@ -69,9 +84,24 @@ class GeminiAgent(BaseAgent):
                 except UnicodeDecodeError:
                     content[0] = f"{prompt}\n\n[Attached binary file: {file_name}]"
 
-        response = await model.generate_content_async(
+        response = await model_instance.generate_content_async(
             content,
             generation_config=generation_config,
         )
 
-        return response.text
+        try:
+            # Check if there's any text content
+            if response.candidates and response.candidates[0].content.parts:
+                return response.text
+            else:
+                self._logger.warning(f"[{self.name}] No candidates returned or blocked by safety filters.")
+                return "[Response blocked or empty]"
+        except Exception as e:
+            self._logger.error(f"[{self.name}] Error accessing response.text: {e}")
+            return f"[Error: {str(e)}]"
+
+    def set_api_key(self, api_key: str) -> None:
+        """Update the Google Generative AI API key."""
+        from google import generativeai as genai
+        genai.configure(api_key=api_key)
+        self._model = GenerativeModel(self.model)

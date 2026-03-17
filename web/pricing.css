@@ -5,28 +5,28 @@
 /* ── Variables (matches main app dark theme) ─────────────────────── */
 
 :root {
-    --bg-primary: #0d0d0d;
-    --bg-secondary: #171717;
-    --bg-tertiary: #212121;
-    --bg-hover: #2a2a2a;
+    --bg-primary: #111210;
+    --bg-secondary: #1a1c18;
+    --bg-tertiary: #222420;
+    --bg-hover: #2a2c28;
 
     --surface-glass: rgba(255, 255, 255, 0.04);
     --surface-glass-hover: rgba(255, 255, 255, 0.08);
-    --surface-glass-border: rgba(255, 255, 255, 0.08);
+    --surface-glass-border: rgba(255, 255, 255, 0.07);
 
-    --text-primary: #ececec;
-    --text-secondary: #b4b4b4;
-    --text-tertiary: #8e8e8e;
-    --text-muted: #666666;
+    --text-primary: #f0ede8;
+    --text-secondary: #b8b4ae;
+    --text-tertiary: #8e8a84;
+    --text-muted: #66625d;
 
-    --accent-primary: #7c6deb;
-    --accent-secondary: #a78bfa;
-    --accent-glow: rgba(124, 109, 235, 0.25);
-    --accent-glow-strong: rgba(124, 109, 235, 0.45);
+    --accent-primary: #e8a040;
+    --accent-secondary: #d4965a;
+    --accent-glow: rgba(232, 160, 64, 0.25);
+    --accent-glow-strong: rgba(232, 160, 64, 0.45);
 
     --border-subtle: rgba(255, 255, 255, 0.06);
-    --border-light: rgba(255, 255, 255, 0.12);
-    --border-accent: rgba(124, 109, 235, 0.4);
+    --border-light: rgba(255, 255, 255, 0.11);
+    --border-accent: rgba(232, 160, 64, 0.4);
 
     --radius-sm: 8px;
     --radius-md: 12px;
@@ -34,11 +34,11 @@
     --radius-xl: 24px;
     --radius-2xl: 32px;
 
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
-    --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.6);
-    --shadow-pro: 0 0 0 1px rgba(124, 109, 235, 0.35), 0 24px 64px rgba(124, 109, 235, 0.18);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55);
+    --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.65);
+    --shadow-pro: 0 0 0 1px rgba(232, 160, 64, 0.35), 0 24px 64px rgba(232, 160, 64, 0.15);
 
     --nav-height: 64px;
     --transition-fast: 150ms ease;
@@ -49,34 +49,34 @@
 /* ── Light Theme ─────────────────────────────────────────────────── */
 
 [data-theme="light"] {
-    --bg-primary: #f7f7f8;
+    --bg-primary: #faf8f4;
     --bg-secondary: #ffffff;
-    --bg-tertiary: #ececef;
-    --bg-hover: #e3e3e8;
+    --bg-tertiary: #f0ece6;
+    --bg-hover: #e8e2d8;
 
     --surface-glass: rgba(0, 0, 0, 0.03);
     --surface-glass-hover: rgba(0, 0, 0, 0.06);
-    --surface-glass-border: rgba(0, 0, 0, 0.08);
+    --surface-glass-border: rgba(0, 0, 0, 0.07);
 
-    --text-primary: #1a1a1a;
-    --text-secondary: #4a4a4a;
-    --text-tertiary: #6e6e6e;
-    --text-muted: #9e9e9e;
+    --text-primary: #1a1814;
+    --text-secondary: #4a4640;
+    --text-tertiary: #6e6a64;
+    --text-muted: #9e9a94;
 
-    --accent-primary: #6c5ce7;
-    --accent-secondary: #7c6deb;
-    --accent-glow: rgba(108, 92, 231, 0.15);
-    --accent-glow-strong: rgba(108, 92, 231, 0.3);
+    --accent-primary: #c47e1c;
+    --accent-secondary: #e8a040;
+    --accent-glow: rgba(196, 126, 28, 0.2);
+    --accent-glow-strong: rgba(196, 126, 28, 0.35);
 
     --border-subtle: rgba(0, 0, 0, 0.06);
-    --border-light: rgba(0, 0, 0, 0.12);
-    --border-accent: rgba(108, 92, 231, 0.35);
+    --border-light: rgba(0, 0, 0, 0.11);
+    --border-accent: rgba(196, 126, 28, 0.35);
 
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
     --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
     --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
     --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.14);
-    --shadow-pro: 0 0 0 1px rgba(108, 92, 231, 0.3), 0 24px 64px rgba(108, 92, 231, 0.14);
+    --shadow-pro: 0 0 0 1px rgba(196, 126, 28, 0.3), 0 24px 64px rgba(196, 126, 28, 0.12);
 }
 
 /* ── Reset ───────────────────────────────────────────────────────── */
@@ -317,7 +317,7 @@ a {
 .orb-1 {
     width: 480px;
     height: 480px;
-    background: radial-gradient(circle, #7c6deb 0%, transparent 70%);
+    background: radial-gradient(circle, #e8a040 0%, transparent 70%);
     top: -100px;
     left: 50%;
     transform: translateX(-60%);
@@ -326,7 +326,7 @@ a {
 .orb-2 {
     width: 320px;
     height: 320px;
-    background: radial-gradient(circle, #a78bfa 0%, transparent 70%);
+    background: radial-gradient(circle, #d4665a 0%, transparent 70%);
     bottom: 0;
     left: 20%;
     opacity: 0.2;
@@ -336,10 +336,10 @@ a {
 .orb-3 {
     width: 280px;
     height: 280px;
-    background: radial-gradient(circle, #6366f1 0%, transparent 70%);
+    background: radial-gradient(circle, #3d9966 0%, transparent 70%);
     bottom: 40px;
     right: 15%;
-    opacity: 0.18;
+    opacity: 0.16;
     animation-delay: -6s;
 }
 
@@ -442,7 +442,7 @@ a {
 }
 
 .hero-gradient {
-    background: linear-gradient(135deg, var(--accent-primary) 20%, var(--accent-secondary) 60%, #c4b5fd);
+    background: linear-gradient(135deg, var(--accent-primary) 20%, var(--accent-secondary) 60%, #f0c070);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -562,12 +562,12 @@ a {
 .plan-card-pro {
     border-color: var(--border-accent);
     box-shadow: var(--shadow-pro);
-    background: linear-gradient(180deg, rgba(124, 109, 235, 0.07) 0%, var(--bg-secondary) 40%);
+    background: linear-gradient(180deg, rgba(232, 160, 64, 0.06) 0%, var(--bg-secondary) 40%);
 }
 
 .plan-card-pro:hover {
-    box-shadow: 0 0 0 1px rgba(124, 109, 235, 0.5), 0 32px 72px rgba(124, 109, 235, 0.25);
-    border-color: rgba(124, 109, 235, 0.6);
+    box-shadow: 0 0 0 1px rgba(232, 160, 64, 0.5), 0 32px 72px rgba(232, 160, 64, 0.2);
+    border-color: rgba(232, 160, 64, 0.6);
 }
 
 .plan-card-glow {
@@ -618,12 +618,12 @@ a {
 }
 
 .plan-icon-pro {
-    background: linear-gradient(135deg, rgba(124, 109, 235, 0.3), rgba(167, 139, 250, 0.2));
+    background: linear-gradient(135deg, rgba(232, 160, 64, 0.25), rgba(212, 150, 90, 0.15));
     border: 1px solid var(--border-accent);
 }
 
 .plan-icon-team {
-    background: linear-gradient(135deg, #1e3a5f, #0f2342);
+    background: linear-gradient(135deg, #2a3020, #1a2010);
 }
 
 .plan-name {
@@ -781,15 +781,15 @@ a {
 }
 
 .payment-badge.upi {
-    border-color: rgba(34, 197, 94, 0.4);
-    color: #4ade80;
-    background: rgba(34, 197, 94, 0.07);
+    border-color: rgba(61, 153, 102, 0.4);
+    color: #3d9966;
+    background: rgba(61, 153, 102, 0.08);
 }
 
 .payment-badge.card {
-    border-color: rgba(99, 102, 241, 0.4);
-    color: #818cf8;
-    background: rgba(99, 102, 241, 0.07);
+    border-color: rgba(232, 160, 64, 0.4);
+    color: #e8a040;
+    background: rgba(232, 160, 64, 0.07);
 }
 
 /* Features list */
@@ -1061,9 +1061,9 @@ a {
 }
 
 .pm-badge.global {
-    background: rgba(99, 102, 241, 0.12);
-    color: #818cf8;
-    border: 1px solid rgba(99, 102, 241, 0.3);
+    background: rgba(232, 160, 64, 0.12);
+    color: #e8a040;
+    border: 1px solid rgba(232, 160, 64, 0.3);
 }
 
 .pm-badge.india {

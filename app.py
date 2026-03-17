@@ -34,23 +34,40 @@ from security.user_auth import (
     get_current_user,
 )
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("api")
+# Configure logging to file
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[
+        logging.FileHandler("server.log"),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 # ── App state ────────────────────────────────────────────────────────
 
 _orchestrator: Orchestrator | None = None
 
 
+async def _get_orchestrator() -> Orchestrator:
+    """Helper to ensure orchestrator is initialized."""
+    global _orchestrator
+    if _orchestrator is None:
+        _orchestrator = Orchestrator()
+    if not _orchestrator._initialized:
+        await _orchestrator.initialize()
+    return _orchestrator
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Start / stop the orchestrator with the server."""
-    global _orchestrator
-    _orchestrator = Orchestrator()
-    await _orchestrator.initialize()
+    await _get_orchestrator()
     logger.info("API server ready.")
     yield
-    await _orchestrator.shutdown()
+    if _orchestrator:
+        await _orchestrator.shutdown()
     logger.info("API server shut down.")
 
 
@@ -101,6 +118,8 @@ class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=10_000)
     session_id: str | None = Field(default=None)
     project_id: str | None = Field(default=None)
+    image: str | None = Field(default=None)
+    file_name: str | None = Field(default=None)
 
 
 class AskResponse(BaseModel):
@@ -136,6 +155,11 @@ class AssignProjectRequest(BaseModel):
     project_id: str | None = None
 
 
+class UserKeyRequest(BaseModel):
+    agent_name: str
+    api_key: str
+
+
 # ═════════════════════════════════════════════════════════════════════
 # AUTH ROUTES
 # ═════════════════════════════════════════════════════════════════════
@@ -143,8 +167,8 @@ class AssignProjectRequest(BaseModel):
 @app.post("/auth/register")
 async def register(req: RegisterRequest):
     """Register a new user account."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
 
     # Check if email already exists
     existing = await store.get_user_by_email(req.email)
@@ -181,8 +205,8 @@ async def register(req: RegisterRequest):
 @app.post("/auth/login")
 async def login(req: LoginRequest):
     """Login with email and password."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
 
     user = await store.get_user_by_email(req.email)
     if not user:
@@ -202,8 +226,8 @@ async def login(req: LoginRequest):
 @app.post("/auth/forgot-password")
 async def forgot_password(req: ForgotPasswordRequest):
     """Verify security answer and return a reset token."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
 
     user = await store.get_user_by_email(req.email)
     if not user:
@@ -228,8 +252,8 @@ async def forgot_password(req: ForgotPasswordRequest):
 @app.post("/auth/reset-password")
 async def reset_password(req: ResetPasswordRequest):
     """Reset password using a reset token."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
 
     payload = decode_token(req.token)
     if payload.get("type") != "reset":
@@ -245,8 +269,8 @@ async def reset_password(req: ResetPasswordRequest):
 @app.get("/auth/me")
 async def get_me(user: dict = Depends(get_current_user)):
     """Get the currently logged-in user's info."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
     user_data = await store.get_user_by_id(user["user_id"])
     if not user_data:
         raise HTTPException(status_code=404, detail="User not found")
@@ -257,51 +281,88 @@ async def get_me(user: dict = Depends(get_current_user)):
     }
 
 
+@app.get("/auth/keys")
+async def get_user_keys(user: dict = Depends(get_current_user)):
+    """Retrieve all API keys for the current user."""
+    orch = await _get_orchestrator()
+    store = orch._store
+    keys = await store.get_user_keys(user["user_id"])
+    # Return as a list of dicts for the frontend
+    return [{"agent_name": name, "api_key": "••••••••••••••••"} for name in keys.keys()]
+
+
+@app.post("/auth/keys")
+async def save_user_key(req: UserKeyRequest, user: dict = Depends(get_current_user)):
+    """Save or update an API key for an agent."""
+    orch = await _get_orchestrator()
+    store = orch._store
+    await store.update_user_key(user["user_id"], req.agent_name, req.api_key)
+    return {"message": f"Key for {req.agent_name} saved successfully"}
+
+
+@app.delete("/auth/keys")
+async def delete_user_key(agent_name: str, user: dict = Depends(get_current_user)):
+    """Delete an API key for an agent."""
+    orch = await _get_orchestrator()
+    store = orch._store
+    await store.delete_user_key(user["user_id"], agent_name)
+    return {"message": f"Key for {agent_name} deleted successfully"}
+
+
 # ═════════════════════════════════════════════════════════════════════
 # CHAT ROUTES (user-scoped)
 # ═════════════════════════════════════════════════════════════════════
 
 @app.post("/ask", response_model=AskResponse)
-async def ask_question(
-    question: str = Form(...),
-    session_id: str | None = Form(None),
-    project_id: str | None = Form(None),
-    file: UploadFile | None = File(None),
+async def ask(
+    req: AskRequest,
     user: dict = Depends(get_current_user),
 ):
-    """Submit a question for multi-agent debate (supports file attachment)."""
-    assert _orchestrator
-    store = _orchestrator._store
+    """
+    Submit a question for multi-agent debate. 
+    Accepts JSON with question and optional image (Base64).
+    """
+    orch = await _get_orchestrator()
+    store = orch._store
+
+    # ── Check for user keys ──────────────────────────────────────
+    user_keys = await store.get_user_keys(user["user_id"])
+    if not user_keys:
+        raise HTTPException(
+            status_code=400, 
+            detail="No API keys found. Please go to Settings and add at least one API key to use the chat."
+        )
 
     # Verify session ownership if continuing a session
+    session_id = req.session_id
+    project_id = req.project_id
     if session_id:
-        owner = await _orchestrator.get_session_owner(session_id)
+        owner = await orch.get_session_owner(session_id)
         if owner and owner != user["user_id"]:
             raise HTTPException(status_code=403, detail="Not your session")
 
     # If project has custom instructions, prepend them
-    full_question = question
+    full_question = req.question
     if project_id:
         instructions = await store.get_project_instructions(project_id)
         if instructions:
-            full_question = f"[Project Instructions: {instructions}]\n\n{question}"
+            full_question = f"[Project Instructions: {instructions}]\n\n{req.question}"
 
-    # Handle file data
-    file_data = None
-    file_name = None
-    if file:
-        file_data = await file.read()
-        file_name = file.filename
-
-    result = await _orchestrator.ask(
-        full_question,
-        session_id,
-        user_id=user["user_id"],
-        project_id=project_id,
-        file_data=file_data,
-        file_name=file_name
-    )
-    return AskResponse(**result)
+    try:
+        result = await orch.ask(
+            full_question,
+            session_id,
+            user_id=user["user_id"],
+            project_id=project_id,
+            image_base64=req.image,
+            file_name=req.file_name
+        )
+        return AskResponse(**result)
+    except Exception as e:
+        import traceback
+        err_msg = f"{type(e).__name__}: {str(e)}"
+        logger.error(f"Ask route error: {err_msg}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=err_msg)
 
 
 @app.get("/sessions", response_model=list[SessionResponse])
@@ -310,8 +371,8 @@ async def list_sessions(
     user: dict = Depends(get_current_user),
 ):
     """List the current user's conversation sessions. sort=recent|oldest|alpha"""
-    assert _orchestrator
-    sessions = await _orchestrator.get_sessions(user_id=user["user_id"])
+    orch = await _get_orchestrator()
+    sessions = await orch.get_sessions(user_id=user["user_id"])
 
     if sort == "oldest":
         sessions.sort(key=lambda s: s.get("created_at", ""))
@@ -328,11 +389,11 @@ async def get_history(
     user: dict = Depends(get_current_user),
 ):
     """Get conversation history for a session (must be owned by user)."""
-    assert _orchestrator
-    owner = await _orchestrator.get_session_owner(session_id)
+    orch = await _get_orchestrator()
+    owner = await orch.get_session_owner(session_id)
     if owner and owner != user["user_id"]:
         raise HTTPException(status_code=403, detail="Not your session")
-    return await _orchestrator.get_history(session_id)
+    return await orch.get_history(session_id)
 
 
 @app.delete("/sessions/{session_id}")
@@ -341,11 +402,11 @@ async def delete_session(
     user: dict = Depends(get_current_user),
 ):
     """Delete a session (must be owned by user)."""
-    assert _orchestrator
-    owner = await _orchestrator.get_session_owner(session_id)
+    orch = await _get_orchestrator()
+    owner = await orch.get_session_owner(session_id)
     if owner and owner != user["user_id"]:
         raise HTTPException(status_code=403, detail="Not your session")
-    await _orchestrator.clear_session(session_id)
+    await orch.clear_session(session_id)
     return {"status": "deleted", "session_id": session_id}
 
 
@@ -356,8 +417,8 @@ async def assign_session_project(
     user: dict = Depends(get_current_user),
 ):
     """Move a session into (or out of) a project."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
     owner = await store.get_session_owner(session_id)
     if owner and owner != user["user_id"]:
         raise HTTPException(status_code=403, detail="Not your session")
@@ -372,8 +433,8 @@ async def assign_session_project(
 @app.post("/projects")
 async def create_project(req: CreateProjectRequest, user: dict = Depends(get_current_user)):
     """Create a new project."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
     project = await store.create_project(
         user_id=user["user_id"],
         name=req.name,
@@ -387,16 +448,16 @@ async def create_project(req: CreateProjectRequest, user: dict = Depends(get_cur
 @app.get("/projects")
 async def list_projects(user: dict = Depends(get_current_user)):
     """List the current user's projects."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
     return await store.list_projects(user["user_id"])
 
 
 @app.get("/projects/{project_id}")
 async def get_project(project_id: str, user: dict = Depends(get_current_user)):
     """Get a project and its sessions."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
     project = await store.get_project(project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -410,8 +471,8 @@ async def get_project(project_id: str, user: dict = Depends(get_current_user)):
 @app.put("/projects/{project_id}")
 async def update_project(project_id: str, req: UpdateProjectRequest, user: dict = Depends(get_current_user)):
     """Update a project's fields."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
     project = await store.get_project(project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -426,8 +487,8 @@ async def update_project(project_id: str, req: UpdateProjectRequest, user: dict 
 @app.delete("/projects/{project_id}")
 async def delete_project(project_id: str, user: dict = Depends(get_current_user)):
     """Delete a project (its sessions become unassigned)."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
     project = await store.get_project(project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -440,8 +501,8 @@ async def delete_project(project_id: str, user: dict = Depends(get_current_user)
 @app.get("/projects/{project_id}/sessions", response_model=list[SessionResponse])
 async def list_project_sessions(project_id: str, user: dict = Depends(get_current_user)):
     """List sessions within a specific project."""
-    assert _orchestrator
-    store = _orchestrator._store
+    orch = await _get_orchestrator()
+    store = orch._store
     return await store.list_sessions(user_id=user["user_id"], project_id=project_id)
 
 

@@ -86,6 +86,14 @@ class ConversationStore:
                     rounds_run   INTEGER NOT NULL,
                     created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
+
+                CREATE TABLE IF NOT EXISTS user_keys (
+                    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    agent_name   TEXT NOT NULL,
+                    api_key      TEXT NOT NULL,
+                    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    PRIMARY KEY (user_id, agent_name)
+                );
             """)
 
             # Migration: add project_id column to sessions if it doesn't exist
@@ -413,23 +421,60 @@ class ConversationStore:
             })
         return results
 
-    # ── Debate logs ──────────────────────────────────────────────────
+    # ── User Keys ────────────────────────────────────────────────────
 
+    async def update_user_key(self, user_id: str, agent_name: str, api_key: str) -> None:
+        """Store an encrypted API key for a specific user and agent."""
+        assert self._pool
+        encrypted_key = self._enc.encrypt(api_key)
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                """INSERT INTO user_keys (user_id, agent_name, api_key, updated_at)
+                   VALUES ($1, $2, $3, NOW())
+                   ON CONFLICT (user_id, agent_name) 
+                   DO UPDATE SET api_key = EXCLUDED.api_key, updated_at = NOW()""",
+                user_id, agent_name.lower(), encrypted_key
+            )
+
+    async def get_user_keys(self, user_id: str) -> dict[str, str]:
+        """Retrieve all decrypted API keys for a user."""
+        assert self._pool
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT agent_name, api_key FROM user_keys WHERE user_id = $1",
+                user_id
+            )
+        
+        results = {}
+        for row in rows:
+            try:
+                results[row["agent_name"]] = self._enc.decrypt(row["api_key"])
+            except Exception:
+                continue
+        return results
+
+    async def delete_user_key(self, user_id: str, agent_name: str) -> None:
+        """Remove a user's API key for a specific agent."""
+        assert self._pool
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                "DELETE FROM user_keys WHERE user_id = $1 AND agent_name = $2",
+                user_id, agent_name.lower()
+            )
     async def save_debate_log(
         self,
         session_id: str,
         question: str,
-        responses: list[dict],
-        bug_report: dict | None,
+        responses: list[dict[str, Any]],
         final_answer: str,
         rounds_run: int,
+        bug_report: dict[str, Any] | None = None,
     ) -> None:
-        """Save a full debate log entry (encrypted)."""
+        """Save a full debate cycle log (encrypted)."""
         assert self._pool
         async with self._pool.acquire() as conn:
             await conn.execute(
-                """INSERT INTO debate_logs
-                   (session_id, question, responses, bug_report, final_answer, rounds_run, created_at)
+                """INSERT INTO debate_logs (session_id, question, responses, bug_report, final_answer, rounds_run, created_at)
                    VALUES ($1, $2, $3, $4, $5, $6, NOW())""",
                 session_id,
                 self._enc.encrypt(question),

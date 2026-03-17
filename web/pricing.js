@@ -1,3 +1,4 @@
+// @ts-nocheck
 /* ═══════════════════════════════════════════════════════════════════
    Debate AI — Pricing Page JavaScript
    Handles: geo-detection, price rendering, billing toggle,

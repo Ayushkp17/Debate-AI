@@ -48,8 +48,10 @@ class DebateManager:
         question: str,
         memory_context: str = "",
         rounds: int | None = None,
-        file_data: bytes | None = None,
+        image_base64: str | None = None,
         file_name: str | None = None,
+        override_agents: Sequence[BaseAgent] | None = None,
+        user_keys: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         """
         Run a full debate cycle.
@@ -62,6 +64,16 @@ class DebateManager:
         """
         num_rounds = rounds or self._settings.debate_rounds
         all_responses: list[AgentResponse] = []
+        
+        # Use provided agents or the full list
+        agents_to_use = override_agents if override_agents is not None else self.agents
+        if not agents_to_use:
+             return {
+                "answer": "No AI agents are configured for this session. Please set your API keys.",
+                "all_responses": [],
+                "bug_report": None,
+                "rounds_run": 0,
+            }
 
         # Prepend memory context to the question if available
         full_question = question
@@ -83,10 +95,11 @@ class DebateManager:
                     prompt=full_question,
                     context=prev_round_responses if round_num > 0 else None,
                     round_number=round_num,
-                    file_data=file_data,
+                    image_base64=image_base64,
                     file_name=file_name,
+                    api_key=user_keys.get(agent.name.lower()) if user_keys else None,
                 )
-                for agent in self.agents
+                for agent in agents_to_use
             ]
 
             round_responses = await asyncio.gather(*tasks)
@@ -103,12 +116,24 @@ class DebateManager:
         bug_report: BugReport | None = None
 
         if self.codex:
-            bug_report = await self.codex.review(preliminary, question)
+            # Use the specific 'debugger' key for bug checking
+            codex_key = user_keys.get("debugger") if user_keys else None
+            
+            if codex_key:
+                logger.info("Requesting Codex review...")
+                bug_report = await self.codex.review(
+                    preliminary, 
+                    question,
+                    api_key=codex_key
+                )
 
-            logger.info(
-                f"═══ Codex Review: bugs={bug_report.has_bugs}, "
-                f"severity={bug_report.severity} ═══"
-            )
+                logger.info(
+                    f"═══ Codex Review: bugs={bug_report.has_bugs}, "
+                    f"severity={bug_report.severity} ═══"
+                )
+            else:
+                logger.info("═══ No debugger key provided — skipping bug review ═══")
+                bug_report = BugReport(has_bugs=False, severity="low", summary="No key", bugs=[], suggestions=[])
 
             # ── Bug-fix round (if needed) ────────────────────────────
             if bug_report.has_bugs and bug_report.severity in ("medium", "high", "critical"):
@@ -124,32 +149,45 @@ class DebateManager:
                         ),
                         context=prev_round_responses,
                         round_number=num_rounds,
-                        file_data=file_data,
+                        image_base64=image_base64,
                         file_name=file_name,
+                        api_key=user_keys.get(agent.name.lower()) if user_keys else None,
                     )
-                    for agent in self.agents
+                    for agent in agents_to_use
                 ]
 
                 fix_responses = await asyncio.gather(*fix_tasks)
                 all_responses.extend(fix_responses)
                 prev_round_responses = list(fix_responses)
                 num_rounds += 1
-        else:
-            logger.info("═══ Codex unavailable — skipping bug review ═══")
+            else:
+                logger.info("═══ Codex unavailable — skipping bug review ═══")
+                bug_report = BugReport(has_bugs=False, severity="low", summary="Not configured", bugs=[], suggestions=[])
 
         # ── Final consensus ──────────────────────────────────────────
         answer = ""
 
-        # Try synthesiser first
-        if self.synthesiser:
+        # Use the first SUCCESSFUL agent from the last round as synthesiser
+        last_round_successful = [
+            agent for agent in agents_to_use 
+            if any(r.agent_name == agent.name and not r.is_error for r in all_responses)
+        ]
+        
+        synthesiser = last_round_successful[0] if last_round_successful else (agents_to_use[0] if agents_to_use else None)
+        
+        if synthesiser:
+            logger.info(f"Using {synthesiser.name} as synthesiser (Success in debate: {synthesiser in last_round_successful})")
             consensus_prompt = build_consensus_prompt(
                 question=question,
                 all_responses=all_responses,
                 bug_summary=bug_report.summary if bug_report and bug_report.has_bugs else None,
             )
-            final = await self.synthesiser.generate(
+            final = await synthesiser.generate(
                 prompt=consensus_prompt,
                 round_number=-1,
+                image_base64=image_base64,
+                file_name=file_name,
+                api_key=user_keys.get(synthesiser.name.lower()) if user_keys else None,
             )
             if not final.is_error and final.content.strip():
                 answer = final.content
