@@ -16,6 +16,8 @@ from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 
+from config.settings import get_settings
+
 
 _SALT = b"multi_agent_debate_v1"  # fixed salt — per-install unique salt is in the key itself
 
@@ -26,7 +28,7 @@ class EncryptionManager:
     def __init__(self, passphrase: str | None = None) -> None:
         resolved_passphrase: str
         if not passphrase:
-            resolved_passphrase = os.getenv("ENCRYPTION_KEY", "")
+            resolved_passphrase = get_settings().encryption_key
         else:
             resolved_passphrase = passphrase
         if not resolved_passphrase or resolved_passphrase.startswith("YOUR_") or resolved_passphrase == "GENERATE_ME_LATER":

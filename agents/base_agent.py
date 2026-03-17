@@ -8,7 +8,7 @@ import asyncio
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, UTC
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -20,7 +20,7 @@ class AgentResponse:
     agent_name: str
     content: str
     round_number: int = 0
-    timestamp: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    timestamp: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     metadata: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
 
@@ -50,7 +50,14 @@ class BaseAgent(ABC):
         self._logger = logging.getLogger(f"agent.{name}")
 
     @abstractmethod
-    async def _call_api(self, prompt: str, system_prompt: str | None = None) -> str:
+    async def _call_api(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        image_base64: str | None = None,
+        file_name: str | None = None,
+        api_key: str | None = None,
+    ) -> str:
         """Make the actual API call. Subclasses implement this."""
         ...
 
@@ -60,6 +67,9 @@ class BaseAgent(ABC):
         context: list[AgentResponse] | None = None,
         round_number: int = 0,
         system_prompt: str | None = None,
+        image_base64: str | None = None,
+        file_name: str | None = None,
+        api_key: str | None = None,
     ) -> AgentResponse:
         """
         Generate a response with retry logic and timeout.
@@ -80,7 +90,13 @@ class BaseAgent(ABC):
             try:
                 self._logger.info(f"[{self.name}] Round {round_number}, attempt {attempt}")
                 content = await asyncio.wait_for(
-                    self._call_api(full_prompt, system_prompt),
+                    self._call_api(
+                        full_prompt,
+                        system_prompt,
+                        image_base64=image_base64,
+                        file_name=file_name,
+                        api_key=api_key,
+                    ),
                     timeout=self.timeout,
                 )
                 return AgentResponse(
@@ -88,25 +104,26 @@ class BaseAgent(ABC):
                     content=content,
                     round_number=round_number,
                 )
-            except asyncio.TimeoutError:
-                self._logger.warning(f"[{self.name}] Timeout on attempt {attempt}")
-                if attempt == self.max_retries:
+            except (asyncio.TimeoutError, Exception) as e:
+                err_msg = str(e)
+                # Check for permanent errors (Auth/Invalid Key/Quota)
+                is_permanent = any(x in err_msg.lower() for x in [
+                    "401", "400", "429", "unauthorized", "api key not valid", 
+                    "invalid_api_key", "quota", "limit exceeded"
+                ])
+                
+                self._logger.error(f"[{self.name}] Error on attempt {attempt}: {e} (Permanent={is_permanent})", exc_info=not is_permanent)
+                
+                if attempt == self.max_retries or is_permanent:
                     return AgentResponse(
                         agent_name=self.name,
                         content="",
+                        error=err_msg,
                         round_number=round_number,
-                        error=f"Timeout after {self.timeout}s ({attempt} attempts)",
                     )
-            except Exception as e:
-                self._logger.error(f"[{self.name}] Error on attempt {attempt}: {e}")
-                if attempt == self.max_retries:
-                    return AgentResponse(
-                        agent_name=self.name,
-                        content="",
-                        round_number=round_number,
-                        error=str(e),
-                    )
-                await asyncio.sleep(1.5 ** attempt)  # exponential backoff
+                
+                # Exponential backoff
+                await asyncio.sleep(2**attempt)
 
         # Should not reach here, but just in case
         return AgentResponse(
@@ -148,6 +165,10 @@ class BaseAgent(ABC):
             )
 
         return "\n".join(parts)
+
+    def set_api_key(self, api_key: str) -> None:
+        """Update the API key for this agent. Subclasses should override if needed."""
+        pass
 
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__} name={self.name!r} model={self.model!r}>"

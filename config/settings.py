@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     openai_api_key: str = Field(default="", description="OpenAI API key (ChatGPT + Codex)")
     anthropic_api_key: str = Field(default="", description="Anthropic Claude API key")
     apifreellm_api_key: str = Field(default="", description="APIFreeLLM API key")
+    groq_api_key: str = Field(default="", description="Groq API key")
 
     # ── Model names ───────────────────────────────────────────────────
     gemini_model: str = Field(default="gemini-2.0-flash")
@@ -27,6 +28,7 @@ class Settings(BaseSettings):
     claude_model: str = Field(default="claude-sonnet-4-20250514")
     codex_model: str = Field(default="gpt-4o")
     apifreellm_model: str = Field(default="apifreellm")
+    groq_model: str = Field(default="llama-3.3-70b-versatile")
 
     # ── Debate settings ──────────────────────────────────────────────
     debate_rounds: int = Field(default=2, ge=1, le=5)
@@ -35,6 +37,7 @@ class Settings(BaseSettings):
     # ── Security ─────────────────────────────────────────────────────
     encryption_key: str = Field(default="", description="Fernet encryption key for data at rest")
     api_secret_key: str = Field(default="", description="Secret key for API authentication")
+    jwt_secret_key: str = Field(default="super-secret-jwt-key-change-me", description="Secret key for JWT token signing")
 
     # ── Server ───────────────────────────────────────────────────────
     api_host: str = Field(default="127.0.0.1")
@@ -42,6 +45,7 @@ class Settings(BaseSettings):
 
     # ── Database ─────────────────────────────────────────────────────
     database_path: str = Field(default="data/conversations.db")
+    database_url: str = Field(default="", description="PostgreSQL connection URL")
 
     model_config = {
         "env_file": ".env",
@@ -82,6 +86,8 @@ class Settings(BaseSettings):
             available.append("claude")
         if self.apifreellm_api_key and not self.apifreellm_api_key.startswith("YOUR_"):
             available.append("apifreellm")
+        if self.groq_api_key and not self.groq_api_key.startswith("YOUR_"):
+            available.append("groq")
         return available
 
 

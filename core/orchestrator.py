@@ -13,6 +13,7 @@ from agents.chatgpt_agent import ChatGPTAgent
 from agents.claude_agent import ClaudeAgent
 from agents.codex_agent import CodexAgent
 from agents.apifreellm_agent import APIFreeLLMAgent
+from agents.groq_agent import GroqAgent
 from agents.base_agent import BaseAgent
 from core.debate_manager import DebateManager
 from memory.conversation_store import ConversationStore
@@ -49,44 +50,25 @@ class Orchestrator:
         """Initialise database, agents, and debate manager."""
         await self._store.initialize()
 
-        # Build list of available agents based on configured API keys
-        available = self._settings.get_available_agents()
-        logger.info(f"Available agents: {available}")
+        # Always initialize all agent classes
+        self._agents = [
+            GeminiAgent(),
+            ChatGPTAgent(),
+            ClaudeAgent(),
+            APIFreeLLMAgent(),
+            GroqAgent(),
+        ]
+        self._codex = CodexAgent()
 
-        if "gemini" in available:
-            self._agents.append(GeminiAgent())
-        if "chatgpt" in available:
-            self._agents.append(ChatGPTAgent())
-        if "claude" in available:
-            self._agents.append(ClaudeAgent())
-        if "apifreellm" in available:
-            self._agents.append(APIFreeLLMAgent())
-
-        if not self._agents:
-            logger.warning(
-                "No agents available! Configure at least one API key in .env"
-            )
-
-        # Codex uses the OpenAI key
-        if "codex" in available:
-            self._codex = CodexAgent()
-        else:
-            self._codex = None
-            logger.warning("Codex agent not available — bug checking disabled.")
-
-        # Assemble debate manager (works with or without Codex)
-        if self._agents:
-            self._debate_mgr = DebateManager(
-                agents=self._agents,
-                codex=self._codex,
-                synthesiser=self._agents[-1],
-            )
+        # Assemble debate manager
+        self._debate_mgr = DebateManager(
+            agents=self._agents,
+            codex=self._codex,
+            synthesiser=self._agents[0], # Gemini as default synthesiser
+        )
 
         self._initialized = True
-        logger.info(
-            f"Orchestrator ready — {len(self._agents)} agents, "
-            f"codex={'yes' if self._codex else 'no'}"
-        )
+        logger.info("Orchestrator ready with all agent types registered.")
 
     async def shutdown(self) -> None:
         """Clean up resources."""
@@ -99,6 +81,10 @@ class Orchestrator:
         self,
         question: str,
         session_id: str | None = None,
+        user_id: str | None = None,
+        project_id: str | None = None,
+        image_base64: str | None = None,
+        file_name: str | None = None,
     ) -> dict[str, Any]:
         """
         Submit a question for multi-agent debate.
@@ -120,16 +106,43 @@ class Orchestrator:
         # ── Session management ───────────────────────────────────────
         if not session_id:
             session_id = await self._store.create_session(
-                title=question[:80] + ("..." if len(question) > 80 else "")
+                title=question[:80] + ("..." if len(question) > 80 else ""),
+                user_id=user_id,
+                project_id=project_id,
             )
 
-        # Save the user message
-        await self._store.save_message(session_id, "user", question)
+        # Save the user message with attachment metadata if present
+        user_metadata = {}
+        if file_name:
+            user_metadata["attachment"] = {
+                "name": file_name,
+                "type": "file"
+            }
+        await self._store.save_message(session_id, "user", question, metadata=user_metadata)
 
         # ── Load conversation context ────────────────────────────────
         history = await self._store.get_history(session_id, limit=20)
         history = self._context_mgr.summarize_if_needed(history)
         memory_context = self._context_mgr.build_context(history[:-1])  # exclude current
+
+        # ── Setup User Keys and Active Agents ────────────────────────
+        active_agents = []
+        user_keys: dict[str, str] = {}
+        
+        # Fetch user keys if user_id is provided
+        if user_id:
+            user_keys = await self._store.get_user_keys(user_id)
+            
+            # Determine which agents have keys (either user-provided or system-default)
+            for agent in self._agents:
+                 user_key = user_keys.get(agent.name.lower())
+                 if user_key:
+                     logger.info(f"Using USER key for {agent.name}")
+                     active_agents.append(agent)
+                 else:
+                     logger.info(f"No user key for {agent.name} - agent will be inactive")
+        
+        # If no user keys were found, active_agents will be empty
 
         # ── Run debate ───────────────────────────────────────────────
         result: dict[str, Any] | None = None
@@ -137,11 +150,15 @@ class Orchestrator:
             result = await self._debate_mgr.run_debate(
                 question=question,
                 memory_context=memory_context,
+                image_base64=image_base64,
+                file_name=file_name,
+                override_agents=active_agents,
+                user_keys=user_keys
             )
             answer = result["answer"]
             debug_info = {
                 "rounds_run": result["rounds_run"],
-                "agents_used": [a.name for a in self._agents],
+                "agents_used": [a.name for a in active_agents] if active_agents else ["System Default (No User Keys)"],
                 "bug_report": asdict(result["bug_report"]) if result["bug_report"] else None,
                 "response_count": len(result["all_responses"]),
             }
@@ -165,20 +182,24 @@ class Orchestrator:
 
         # ── Save debate log ──────────────────────────────────────────
         if self._debate_mgr and result is not None and "all_responses" in result:
-            bug_report_data: dict[str, Any] | None = debug_info.get("bug_report")  # type: ignore[assignment]
-            rounds_run_val: int = debug_info.get("rounds_run", 1)  # type: ignore[assignment]
-            await self._store.save_debate_log(
-                session_id=session_id,
-                question=question,
-                responses=[
-                    {"agent": r.agent_name, "content": r.content, "round": r.round_number}
-                    for r in result["all_responses"]
-                    if not r.is_error
-                ],
-                bug_report=bug_report_data,
-                final_answer=answer,
-                rounds_run=rounds_run_val,
-            )
+            try:
+                bug_report_data: dict[str, Any] | None = debug_info.get("bug_report")
+                rounds_run_val: int = debug_info.get("rounds_run", 1)
+                await self._store.save_debate_log(
+                    session_id=session_id,
+                    question=question,
+                    responses=[
+                        {"agent": r.agent_name, "content": r.content, "round": r.round_number}
+                        for r in result["all_responses"]
+                        if not r.is_error
+                    ],
+                    bug_report=bug_report_data,
+                    final_answer=answer,
+                    rounds_run=rounds_run_val,
+                )
+            except Exception as e:
+                # Log but don't fail the entire request — the answer is more important
+                logger.error(f"Failed to save debate log: {e}", exc_info=True)
 
         return {
             "answer": answer,
@@ -186,13 +207,17 @@ class Orchestrator:
             "debug": debug_info,
         }
 
-    async def get_sessions(self) -> list[dict[str, str]]:
-        """List all conversation sessions."""
-        return await self._store.list_sessions()
+    async def get_sessions(self, user_id: str | None = None) -> list[dict[str, str]]:
+        """List conversation sessions for a user."""
+        return await self._store.list_sessions(user_id=user_id)
 
     async def get_history(self, session_id: str) -> list[dict[str, Any]]:
         """Get conversation history for a session."""
         return await self._store.get_history(session_id)
+
+    async def get_session_owner(self, session_id: str) -> str | None:
+        """Get the user who owns a session."""
+        return await self._store.get_session_owner(session_id)
 
     async def clear_session(self, session_id: str) -> None:
         """Delete a session and all its data."""
