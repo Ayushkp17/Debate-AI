@@ -23,9 +23,14 @@ dependencies = [
     "pytest-asyncio>=0.24.0",
 ]
 
+[tool.setuptools.packages.find]
+include = ["agents*", "config*", "core*", "data*", "mcp_server*", "memory*", "security*"]
+exclude = ["web*", "node_modules*", "tests*"]
+
 [project.scripts]
 debate = "main:cli_entry"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+

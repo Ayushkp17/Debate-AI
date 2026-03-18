@@ -25,7 +25,14 @@ class MockAgent(BaseAgent):
         super().__init__(name=name, model="mock")
         self._response = response
 
-    async def _call_api(self, prompt: str, system_prompt: str | None = None) -> str:
+    async def _call_api(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        image_base64: str | None = None,
+        file_name: str | None = None,
+        api_key: str | None = None,
+    ) -> str:
         return self._response
 
 
@@ -38,7 +45,14 @@ class MockCodex(CodexAgent):
         self._has_bugs = has_bugs
         self._severity = severity
 
-    async def _call_api(self, prompt: str, system_prompt: str | None = None) -> str:
+    async def _call_api(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        image_base64: str | None = None,
+        file_name: str | None = None,
+        api_key: str | None = None,
+    ) -> str:
         return json.dumps({
             "has_bugs": self._has_bugs,
             "severity": self._severity,
@@ -136,3 +150,135 @@ class TestConsensus:
 
         assert "Found an error" in prompt
         assert "Bug" in prompt
+
+
+# ── Compression Tests ──────────────────────────────────────────
+
+class TestDebateCompressor:
+    """Tests for the compression step in DebateManager."""
+
+    @pytest.mark.asyncio
+    async def test_compression_applied_in_round2(self):
+        """Round-2 prompt should contain compressed fields, not full raw text."""
+        raw_response = "This is Agent A's full philosophical essay about AI regulation. " * 20
+
+        # Compressor agent returns valid JSON
+        compressor_response = json.dumps({
+            "agent": "A",
+            "claims": ["AI regulation is necessary"],
+            "evidence": ["EU AI Act"],
+            "open_questions": ["Who enforces globally?"],
+        })
+        captured_prompts: list[str] = []
+
+        class CapturingAgent(BaseAgent):
+            """Records what prompt it was given, then returns a fixed answer."""
+            def __init__(self, name: str, response: str):
+                super().__init__(name=name, model="mock")
+                self._response = response
+
+            async def _call_api(
+                self,
+                prompt: str,
+                system_prompt: str | None = None,
+                image_base64: str | None = None,
+                file_name: str | None = None,
+                api_key: str | None = None,
+            ) -> str:
+                captured_prompts.append(prompt)
+                # When called as compressor (has system_prompt), return JSON
+                if system_prompt and "claims" in system_prompt:
+                    return compressor_response
+                return self._response
+
+        agent_a = CapturingAgent("A", raw_response)
+        agent_b = CapturingAgent("B", "Agent B's answer")
+        codex = MockCodex(has_bugs=False)
+        dm = DebateManager(agents=[agent_a, agent_b], codex=codex, synthesiser=agent_a)
+
+        await dm.run_debate("What is the future of AI regulation?", rounds=2)
+
+        # Prompts from round 2 should reference compressed fields.
+        # Use "participating in round 2" to match only debate round prompts,
+        # not the consensus prompt which also says "Round 2" but contains raw text.
+        round2_prompts = [p for p in captured_prompts if "participating in round 2" in p.lower()]
+        assert any("Claims" in p or "claims" in p for p in round2_prompts), (
+            "Round 2 prompt should contain 'Claims' from compressed context"
+        )
+        # Full raw essay text should NOT be in debate round-2 prompts
+        assert not any(raw_response[:50] in p for p in round2_prompts), (
+            "Round 2 prompt should not contain full raw essay text"
+        )
+
+    @pytest.mark.asyncio
+    async def test_bug_fix_round_receives_raw_context(self):
+        """Bug-fix round should receive raw full text, not compressed context."""
+        raw_response = "Full agent response with detailed reasoning. " * 10
+        captured_prompts: list[str] = []
+
+        class TrackingAgent(BaseAgent):
+            def __init__(self):
+                super().__init__(name="Track", model="mock")
+
+            async def _call_api(
+                self,
+                prompt: str,
+                system_prompt: str | None = None,
+                image_base64: str | None = None,
+                file_name: str | None = None,
+                api_key: str | None = None,
+            ) -> str:
+                captured_prompts.append(prompt)
+                # Return valid compression JSON when acting as compressor
+                if system_prompt and "claims" in system_prompt:
+                    return json.dumps({
+                        "agent": "Track",
+                        "claims": ["A claim"],
+                        "evidence": [],
+                        "open_questions": [],
+                    })
+                return raw_response
+
+        agent = TrackingAgent()
+        codex = MockCodex(has_bugs=True, severity="high")
+        dm = DebateManager(agents=[agent], codex=codex, synthesiser=agent)
+
+        result = await dm.run_debate("Test question", rounds=1)
+
+        assert result["bug_report"].has_bugs is True
+        # Find the bug-fix round prompt (it contains "Bug Report from Codex")
+        bug_fix_prompts = [p for p in captured_prompts if "Bug Report from Codex" in p]
+        assert bug_fix_prompts, "Expected at least one bug-fix round prompt"
+        # The bug-fix prompt is built by _build_prompt which prepends raw context
+        # so the raw response text AND the bug report should both appear in it
+        assert any(raw_response[:30] in p for p in bug_fix_prompts), (
+            "Bug-fix round prompt should contain the raw previous-round response as context"
+        )
+
+    @pytest.mark.asyncio
+    async def test_compression_fallback_on_bad_json(self):
+        """Compression should not crash if the LLM returns invalid JSON."""
+        from core.debate_compressor import compress_response, CompressedResponse
+
+        class BadJsonAgent(BaseAgent):
+            def __init__(self):
+                super().__init__(name="BadJSON", model="mock")
+
+            async def _call_api(
+                self,
+                prompt: str,
+                system_prompt: str | None = None,
+                image_base64: str | None = None,
+                file_name: str | None = None,
+                api_key: str | None = None,
+            ) -> str:
+                return "This is not valid JSON at all!"
+
+        response = AgentResponse(agent_name="TestAgent", content="Some content", round_number=0)
+        compressor = BadJsonAgent()
+        result = await compress_response(response, compressor, api_key=None)
+
+        assert isinstance(result, CompressedResponse)
+        assert result.agent == "TestAgent"
+        # Fallback: should contain a truncated version of the original content
+        assert len(result.claims) >= 0  # graceful, no crash

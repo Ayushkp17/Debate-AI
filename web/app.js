@@ -55,11 +55,7 @@ const inputForm = document.getElementById('inputForm');
 const questionInput = document.getElementById('questionInput');
 const sendBtn = document.getElementById('sendBtn');
 const headerStatus = document.getElementById('headerStatus');
-const attachBtn = document.getElementById('attachBtn');
-const fileAttachment = document.getElementById('fileAttachment');
-const attachmentPreview = document.getElementById('attachmentPreview');
-const previewFileName = document.getElementById('previewFileName');
-const removeAttachment = document.getElementById('removeAttachment');
+
 
 // ── Delete Modal Elements ───────────────────────────────────────────
 const deleteModalOverlay = document.getElementById('deleteModalOverlay');
@@ -264,23 +260,7 @@ function setupEventListeners() {
     // Logout + Theme
     document.getElementById('themeToggle')?.addEventListener('click', toggleTheme);
 
-    // File Attachment Events
-    attachBtn?.addEventListener('click', () => fileAttachment?.click());
 
-    fileAttachment?.addEventListener('change', () => {
-        const file = fileAttachment.files[0];
-        if (file) {
-            previewFileName.textContent = file.name;
-            attachmentPreview.classList.remove('hidden');
-        } else {
-            attachmentPreview.classList.add('hidden');
-        }
-    });
-
-    removeAttachment?.addEventListener('click', () => {
-        fileAttachment.value = '';
-        attachmentPreview.classList.add('hidden');
-    });
 
     // ── Sort dropdown ────────────────────────────────────────────
     const sortTrigger = document.getElementById('sortTrigger');
@@ -931,24 +911,11 @@ function appendUserMessage(content, metadata = null) {
     const msgEl = document.createElement('div');
     msgEl.className = 'message user';
 
-    let attachmentHtml = '';
-    if (metadata && metadata.attachment) {
-        attachmentHtml = `
-            <div class="message-attachment">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/>
-                </svg>
-                <span>${escapeHtml(metadata.attachment.name)}</span>
-            </div>
-        `;
-    }
-
     msgEl.innerHTML = `
         <div class="message-avatar">You</div>
         <div class="message-content">
             <div class="message-role">You</div>
             <div class="message-text">${escapeHtml(content)}</div>
-            ${attachmentHtml}
         </div>
     `;
     messagesEl.appendChild(msgEl);
@@ -1074,9 +1041,8 @@ async function handleSubmit(e) {
     questionInput.value = '';
     autoResizeTextarea();
 
-    // Show user message with attachment info
-    const file = fileAttachment?.files[0];
-    const userMsgEl = appendUserMessage(question, file ? { attachment: { name: file.name } } : null);
+    // Show user message
+    const userMsgEl = appendUserMessage(question);
 
     // Set waiting state
     isWaiting = true;
@@ -1091,10 +1057,7 @@ async function handleSubmit(e) {
         if (currentSessionId) payload.session_id = currentSessionId;
         if (currentProjectId) payload.project_id = currentProjectId;
 
-        if (file) {
-            payload.image = await fileToBase64(file);
-            payload.file_name = file.name;
-        }
+
 
         const res = await fetch(`${API_BASE}/ask`, {
             method: 'POST',
@@ -1149,9 +1112,7 @@ async function handleSubmit(e) {
         sendBtn.disabled = false;
         setStatus('Ready');
 
-        // Clear attachment
-        if (fileAttachment) fileAttachment.value = '';
-        attachmentPreview?.classList.add('hidden');
+
 
         questionInput.focus();
     }

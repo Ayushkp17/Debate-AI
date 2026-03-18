@@ -12,7 +12,6 @@ from agents.gemini_agent import GeminiAgent
 from agents.chatgpt_agent import ChatGPTAgent
 from agents.claude_agent import ClaudeAgent
 from agents.codex_agent import CodexAgent
-from agents.apifreellm_agent import APIFreeLLMAgent
 from agents.groq_agent import GroqAgent
 from agents.base_agent import BaseAgent
 from core.debate_manager import DebateManager
@@ -55,7 +54,6 @@ class Orchestrator:
             GeminiAgent(),
             ChatGPTAgent(),
             ClaudeAgent(),
-            APIFreeLLMAgent(),
             GroqAgent(),
         ]
         self._codex = CodexAgent()
