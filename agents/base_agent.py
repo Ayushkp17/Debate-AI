@@ -9,7 +9,10 @@ import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, UTC
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from core.debate_compressor import CompressedResponse
 
 logger = logging.getLogger(__name__)
 
@@ -134,10 +137,16 @@ class BaseAgent(ABC):
     def _build_prompt(
         self,
         question: str,
-        context: list[AgentResponse] | None,
+        context: "list[AgentResponse] | list[CompressedResponse] | None",
         round_number: int,
     ) -> str:
-        """Build a debate-aware prompt that includes other agents' responses."""
+        """Build a debate-aware prompt that includes other agents' responses.
+
+        Accepts either raw AgentResponse objects (round 0, bug-fix round) or
+        CompressedResponse objects (rounds 1+) for context.
+        """
+        from core.debate_compressor import CompressedResponse, format_compressed_context
+
         parts: list[str] = []
 
         if round_number == 0 or not context:
@@ -152,11 +161,20 @@ class BaseAgent(ABC):
                 f"You are {self.name}, participating in round {round_number + 1} "
                 f"of a multi-agent debate.\n\n"
                 f"Original question: {question}\n\n"
-                f"Here are the other agents' responses from the previous round:\n"
             )
-            for resp in context:
-                if not resp.is_error:
-                    parts.append(f"--- {resp.agent_name} ---\n{resp.content}\n")
+
+            # Check if we have compressed or raw context
+            if isinstance(context[0], CompressedResponse):
+                # Compressed path: used for normal inter-round handoffs (round 1+)
+                compressed_text = format_compressed_context(context)  # type: ignore[arg-type]
+                parts.append(compressed_text)
+            else:
+                # Raw path: used for bug-fix rounds
+                parts.append("Here are the other agents' responses from the previous round:\n")
+                for resp in context:
+                    raw_resp: AgentResponse = resp  # type: ignore[assignment]
+                    if not raw_resp.is_error:
+                        parts.append(f"--- {raw_resp.agent_name} ---\n{raw_resp.content}\n")
 
             parts.append(
                 f"\nConsidering the above responses, provide your refined answer. "

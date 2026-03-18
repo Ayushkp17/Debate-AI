@@ -1,3 +1,0 @@
-This is a test file for the AI debate system.
-It contains some information that the AI agents should be able to read.
-The topic for today is: The future of artificial intelligence.

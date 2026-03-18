@@ -13,6 +13,7 @@ from typing import Any
 from agents.base_agent import AgentResponse, BaseAgent, BugReport
 from agents.codex_agent import CodexAgent
 from core.consensus import build_consensus_prompt
+from core.debate_compressor import CompressedResponse, compress_response
 from config.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -84,16 +85,24 @@ class DebateManager:
             )
 
         # ── Debate rounds ────────────────────────────────────────────
-        prev_round_responses: list[AgentResponse] = []
+        prev_round_responses: list[AgentResponse] = []        # always raw
+        prev_round_compressed: list[CompressedResponse] = []  # for rounds 1+
 
         for round_num in range(num_rounds):
             logger.info(f"═══ Debate Round {round_num + 1}/{num_rounds} ═══")
+
+            # Round 0 gets no context; rounds 1+ get compressed context
+            context_for_round: list[AgentResponse] | list[CompressedResponse] | None
+            if round_num == 0:
+                context_for_round = None
+            else:
+                context_for_round = prev_round_compressed or prev_round_responses
 
             # All agents respond concurrently
             tasks = [
                 agent.generate(
                     prompt=full_question,
-                    context=prev_round_responses if round_num > 0 else None,
+                    context=context_for_round,
                     round_number=round_num,
                     image_base64=image_base64,
                     file_name=file_name,
@@ -104,12 +113,32 @@ class DebateManager:
 
             round_responses = await asyncio.gather(*tasks)
             all_responses.extend(round_responses)
-            prev_round_responses = list(round_responses)
+            prev_round_responses = list(round_responses)  # keep raw for bug-fix round
 
             # Log results
             for resp in round_responses:
                 status = "✓" if not resp.is_error else f"✗ {resp.error}"
                 logger.info(f"  [{resp.agent_name}] {status}")
+
+            # Compress after this round so next round gets compact context
+            # (only compresses successful responses)
+            compressor_agent = self.synthesiser or agents_to_use[0]
+            compressor_key = (
+                user_keys.get(compressor_agent.name.lower()) if user_keys else None
+            )
+            successful_responses = [r for r in round_responses if not r.is_error]
+            if successful_responses:
+                logger.info(
+                    f"[DebateManager] Compressing round {round_num} responses "
+                    f"→ context for round {round_num + 1}"
+                )
+                compress_tasks = [
+                    compress_response(r, compressor_agent, compressor_key)
+                    for r in successful_responses
+                ]
+                prev_round_compressed = list(await asyncio.gather(*compress_tasks))
+            else:
+                prev_round_compressed = []
 
         # ── Codex bug check (skip if Codex unavailable) ──────────────────
         preliminary = self._build_preliminary_answer(all_responses)
@@ -135,9 +164,13 @@ class DebateManager:
                 logger.info("═══ No debugger key provided — skipping bug review ═══")
                 bug_report = BugReport(has_bugs=False, severity="low", summary="No key", bugs=[], suggestions=[])
 
-            # ── Bug-fix round (if needed) ────────────────────────────
+            # ── Bug-fix round (if needed) ────────────────────────────────
             if bug_report.has_bugs and bug_report.severity in ("medium", "high", "critical"):
                 logger.info("═══ Running bug-fix round ═══")
+                logger.info(
+                    f"[DebateManager] Bug-fix round: using raw responses "
+                    f"({sum(len(r.content) for r in prev_round_responses)} chars total)"
+                )
                 bug_context = self._format_bug_report(bug_report)
 
                 fix_tasks = [
@@ -147,6 +180,7 @@ class DebateManager:
                             f"## Bug Report from Codex\n{bug_context}\n\n"
                             f"Please fix the issues identified above in your response."
                         ),
+                        # Bug-fix round always receives raw responses, never compressed
                         context=prev_round_responses,
                         round_number=num_rounds,
                         image_base64=image_base64,
