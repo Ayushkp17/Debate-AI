@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
         })
             .then(res => {
                 if (res.ok) {
-                    window.location.href = '/web/index.html';
+                    window.location.replace('/web/index.html');
                 } else if (res.status === 401) {
                     localStorage.removeItem('auth_token');
                     localStorage.removeItem('auth_user');
@@ -139,7 +139,7 @@ async function handleLogin(e) {
         localStorage.setItem('auth_user', JSON.stringify(data.user));
 
         // Redirect to main app
-        window.location.href = '/web/index.html';
+        window.location.replace('/web/index.html');
 
     } catch (err) {
         showError(errorEl, err.message);
@@ -199,7 +199,7 @@ async function handleSignup(e) {
         localStorage.setItem('auth_token', data.access_token);
         localStorage.setItem('auth_user', JSON.stringify(data.user));
 
-        window.location.href = '/web/index.html';
+        window.location.replace('/web/index.html');
 
     } catch (err) {
         showError(errorEl, err.message);
