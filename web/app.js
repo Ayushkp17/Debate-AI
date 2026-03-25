@@ -24,7 +24,7 @@ function authHeaders() {
 function logout() {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
-    window.location.href = '/web/auth.html';
+    window.location.replace('/web/auth.html');
 }
 
 // ── State ───────────────────────────────────────────────────────────
@@ -77,7 +77,7 @@ const moveToProjectBtn = document.getElementById('moveToProjectBtn');
 
 document.addEventListener('DOMContentLoaded', () => {
     const token = getAuthToken();
-    if (!token) { window.location.href = '/web/auth.html'; return; }
+    if (!token) { window.location.replace('/web/auth.html'); return; }
 
     initTheme();
 
@@ -1691,21 +1691,21 @@ async function deleteUserKey(agentName) {
     keyToDelete = agentName;
     const modal = document.getElementById('deleteConfirmModalOverlay');
     const desc = document.getElementById('deleteConfirmDesc');
-    
+
     if (desc) {
         desc.textContent = `Are you sure you want to delete the API key for ${agentName.charAt(0).toUpperCase() + agentName.slice(1)}? This action cannot be undone.`;
     }
-    
+
     modal?.classList.remove('hidden');
 }
 
 async function executeDeleteUserKey() {
     if (!keyToDelete) return;
-    
+
     const agentName = keyToDelete;
     const modal = document.getElementById('deleteConfirmModalOverlay');
     const deleteBtn = document.getElementById('deleteConfirmBtn');
-    
+
     try {
         if (deleteBtn) {
             deleteBtn.disabled = true;
@@ -1724,7 +1724,7 @@ async function executeDeleteUserKey() {
 
         const data = await res.json();
         showToast(data.message || `${agentName.charAt(0).toUpperCase() + agentName.slice(1)} key deleted`, 'info');
-        
+
         modal?.classList.add('hidden');
         keyToDelete = null;
         fetchUserKeys();
