@@ -187,16 +187,21 @@ body,
 html,
 body {
     height: 100%;
-    overflow: auto;
 }
 
 body {
+    overflow: hidden;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     background: var(--bg-primary);
     color: var(--text-primary);
     display: flex;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
+}
+
+body.auth-body {
+    overflow: auto;
+    height: auto;
 }
 
 /* ── Scrollbar ───────────────────────────────────────────────────── */
@@ -2232,38 +2237,159 @@ body.sidebar-collapsed .main {
    ═══════════════════════════════════════════════════════════════════ */
 
 @media (max-width: 768px) {
+    .sidebar-slim,
+    .floating-toggle-btn {
+        display: none !important;
+    }
+
     .sidebar {
         position: fixed;
         left: 0;
         top: 0;
+        bottom: 0;
         transform: translateX(-100%);
+        transition: transform var(--transition-slow);
+        z-index: 2000; /* Much higher so it covers everything */
+        width: min(85vw, 300px); /* Responsive width */
+        background: var(--bg-secondary);
+        display: flex;
+        flex-direction: column;
+        box-shadow: none;
     }
 
+    /* Override collapsed state on mobile */
     body.sidebar-collapsed .sidebar {
         transform: translateX(-100%);
+        width: min(85vw, 300px);
+        opacity: 1;
+        pointer-events: auto;
     }
 
     .sidebar.open {
-        transform: translateX(0);
+        transform: translateX(0) !important;
+        width: min(85vw, 300px) !important;
+        height: 100dvh !important;
+        display: flex !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        z-index: 2500 !important;
+        box-shadow: 10px 0 40px rgba(0, 0, 0, 0.6);
     }
 
-    .sidebar.open~.sidebar-overlay {
+    /* Darkening background when sidebar is open */
+    .sidebar.open ~ .sidebar-overlay {
         display: block;
+        opacity: 1;
+        z-index: 1500; /* Above regular elements but below sidebar */
     }
 
-    .menu-btn {
-        display: flex;
+    /* Lock body scroll when sidebar open */
+    body.sidebar-open {
+        overflow: hidden;
+    }
+
+    .header-logo-wrap {
+        display: flex !important;
+        margin-right: 8px;
+    }
+
+    .header-logo-wrap .header-logo-icon {
+        opacity: 0 !important;
+    }
+
+    .header-logo-wrap .header-toggle-icon {
+        opacity: 1 !important;
+        transform: scale(1) !important;
+        color: var(--accent-primary) !important;
+    }
+
+    .header-logo-wrap.hidden {
+        display: flex !important;
+    }
+
+    .main {
+        padding-left: 0 !important;
+        width: 100% !important;
+        height: 100dvh; /* Use dynamic viewport height for mobile browsers */
+    }
+
+    body.sidebar-collapsed .main {
+        padding-left: 0 !important;
+    }
+
+    /* Responsive typography & layouts */
+    .welcome {
+        padding: 40px 20px;
+    }
+
+    .welcome-icon {
+        font-size: 40px;
+    }
+
+    .welcome h2 {
+        font-size: 1.5rem;
     }
 
     .welcome-features {
         grid-template-columns: 1fr;
+        gap: 12px;
+        margin-top: 24px;
+    }
+
+    .feature-card {
+        padding: 16px;
     }
 
     .messages {
-        padding: 16px 14px;
+        padding: 12px 12px 100px;
+        width: 100%;
+        gap: 16px;
+    }
+
+    .message {
+        padding: 12px 0;
+    }
+
+    .input-area {
+        left: 0 !important;
+        width: 100% !important;
+        padding: 10px 12px 20px;
+        background: var(--bg-primary); /* Ensure it's not transparent */
+    }
+
+    .input-wrapper {
+        border-radius: var(--radius-lg);
+    }
+
+    .input-wrapper textarea {
+        font-size: 16px; /* Prevent iOS zoom */
+        padding: 12px 14px;
+    }
+
+    .input-bottom-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .sidebar-header {
+        padding: 12px;
+        gap: 8px;
+    }
+
+    .sidebar-footer {
+        padding: 12px;
+    }
+
+    .session-item, .project-chat-item {
+        padding: 12px; /* Better hit area for mobile */
+    }
+
+    .input-hint {
+        text-align: left;
     }
 }
-
 @media (max-width: 480px) {
     .header-title {
         font-size: 14px;
@@ -2283,6 +2409,13 @@ body.sidebar-collapsed .main {
         font-size: 13px;
     }
 
+    .header-action-btn span {
+        display: none;
+    }
+
+    .header-action-btn {
+        padding: 8px !important;
+    }
     .message-text {
         font-size: 14px;
     }
@@ -2375,15 +2508,13 @@ html:has(.auth-body) {
 }
 
 .auth-body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    display: grid;
+    place-items: center;
     min-height: 100vh;
-    height: auto;
-    overflow-y: visible;
     background: var(--bg-primary);
     position: relative;
-    padding: 40px 0;
+    padding: 32px 16px;
+    overflow-y: auto;
 }
 
 /* ── Animated Background ─────────────────────────────────────────── */
@@ -2451,17 +2582,38 @@ html:has(.auth-body) {
 
 .auth-container {
     position: relative;
-    z-index: 1;
+    z-index: 10;
     width: 100%;
     max-width: 440px;
     padding: 40px 36px;
-    margin: auto 20px;
+    margin: 20px;
     background: rgba(23, 23, 23, 0.85);
     backdrop-filter: blur(24px);
     border: 1px solid var(--surface-glass-border);
     border-radius: var(--radius-xl);
     box-shadow: 0 16px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
     animation: authFadeIn 0.6s ease;
+}
+
+.auth-container .theme-toggle {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 100;
+}
+
+@media (max-width: 768px) {
+    .auth-container {
+        padding: 32px 24px;
+        margin: 20px 16px;
+    }
+
+    .auth-container .theme-toggle {
+        width: 42px;
+        height: 42px;
+        top: 10px;
+        right: 10px;
+    }
 }
 
 [data-theme="light"] .auth-container {
@@ -2472,12 +2624,9 @@ html:has(.auth-body) {
 @keyframes authFadeIn {
     from {
         opacity: 0;
-        transform: translateY(20px) scale(0.97);
     }
-
     to {
         opacity: 1;
-        transform: translateY(0) scale(1);
     }
 }
 

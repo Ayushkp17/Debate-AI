@@ -44,6 +44,7 @@ const sidebar = document.getElementById('sidebar');
 const sidebarOverlay = document.getElementById('sidebarOverlay');
 const sidebarToggle = document.getElementById('sidebarToggle');
 const sidebarSlim = document.getElementById('sidebarSlim');
+const headerLogoWrap = document.getElementById('headerLogoWrap');
 const headerLogoWrapSlim = document.getElementById('headerLogoWrapSlim');
 const newChatBtn = document.getElementById('newChatBtn');
 const sessionsList = document.getElementById('sessionsList');
@@ -135,7 +136,8 @@ function setupEventListeners() {
     const toggleSidebar = () => {
         if (window.innerWidth <= 768) {
             // Mobile: toggle overlay
-            sidebar.classList.toggle('open');
+            const isOpen = sidebar.classList.toggle('open');
+            document.body.classList.toggle('sidebar-open', isOpen);
         } else {
             // Desktop: toggle body class
             const nowCollapsed = document.body.classList.toggle('sidebar-collapsed');
@@ -151,8 +153,12 @@ function setupEventListeners() {
     };
 
     sidebarToggle?.addEventListener('click', toggleSidebar);
+    headerLogoWrap?.addEventListener('click', toggleSidebar); // Using the right name for header button
     headerLogoWrapSlim?.addEventListener('click', toggleSidebar);
-    sidebarOverlay.addEventListener('click', () => sidebar.classList.remove('open'));
+    sidebarOverlay.addEventListener('click', () => {
+        sidebar.classList.remove('open');
+        document.body.classList.remove('sidebar-open');
+    });
 
     logoutBtn?.addEventListener('click', () => {
         showDeleteModal(
