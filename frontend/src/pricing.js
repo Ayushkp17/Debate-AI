@@ -396,16 +396,16 @@ function checkAuthUI() {
 
         if (navSignup) {
             navSignup.textContent = 'Go to Dashboard';
-            navSignup.href = '/web/index.html';
+            navSignup.href = '/public/index.html';
         }
 
         if (finalCtaStart) {
             finalCtaStart.textContent = 'Go to Dashboard';
-            finalCtaStart.href = '/web/index.html';
+            finalCtaStart.href = '/public/index.html';
         }
 
         if (freeCta) {
-            freeCta.href = '/web/index.html';
+            freeCta.href = '/public/index.html';
             freeCta.innerHTML = `
                 Go to Dashboard
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

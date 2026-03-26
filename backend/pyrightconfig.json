@@ -7,13 +7,14 @@
         "**/__pycache__",
         "data"
     ],
-    "venvPath": ".",
+    "venvPath": "..",
     "venv": ".venv",
     "pythonVersion": "3.11",
     "executionEnvironments": [
         {
             "root": ".",
             "extraPaths": [
+                "src",
                 "."
             ]
         }

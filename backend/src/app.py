@@ -2,7 +2,7 @@
 FastAPI REST server for the multi-agent debate system.
 
 Run:
-    uvicorn app:app --host 127.0.0.1 --port 8000 --reload
+    uvicorn backend.src.app:app --host 127.0.0.1 --port 8000 --reload
 """
 
 from __future__ import annotations
@@ -522,10 +522,16 @@ async def health():
 @app.get("/")
 async def root():
     """Redirect root to the auth page."""
-    return RedirectResponse(url="/web/auth.html")
+    return RedirectResponse(url="/public/auth.html")
 
 
 # Mount static files LAST (so API routes take priority)
-_web_dir = Path(__file__).resolve().parent / "web"
-if _web_dir.is_dir():
-    app.mount("/web", StaticFiles(directory=str(_web_dir)), name="web")
+_frontend_dir = Path(__file__).resolve().parent.parent.parent / "frontend"
+
+_public_dir = _frontend_dir / "public"
+if _public_dir.is_dir():
+    app.mount("/public", StaticFiles(directory=str(_public_dir)), name="public")
+
+_src_dir = _frontend_dir / "src"
+if _src_dir.is_dir():
+    app.mount("/src", StaticFiles(directory=str(_src_dir)), name="src")
