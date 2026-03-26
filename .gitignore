@@ -45,6 +45,9 @@ debate-ui/
 # Database / Storage
 data/*.db*
 data/*.db-journal
+backend/src/data/*.db*
+backend/src/data/*.db-journal
+conversations.db*
 
 # Diagnostics & Debug Scripts
 debug_keys.py

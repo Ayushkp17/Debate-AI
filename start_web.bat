@@ -10,6 +10,6 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 echo Starting Multi-Agent Debate Web Interface...
-.venv\Scripts\uvicorn.exe app:app --host 127.0.0.1 --port 8000 --reload
+.venv\Scripts\uvicorn.exe backend.src.app:app --host 127.0.0.1 --port 8000 --reload
 
 pause

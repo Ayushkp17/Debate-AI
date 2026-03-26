@@ -24,8 +24,9 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
+where = ["src"]
 include = ["agents*", "config*", "core*", "data*", "mcp_server*", "memory*", "security*"]
-exclude = ["web*", "node_modules*", "tests*"]
+exclude = ["node_modules*", "tests*"]
 
 [project.scripts]
 debate = "main:cli_entry"
@@ -33,4 +34,5 @@ debate = "main:cli_entry"
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+pythonpath = ["src"]
 

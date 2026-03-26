@@ -24,7 +24,7 @@ function authHeaders() {
 function logout() {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
-    window.location.replace('/web/auth.html');
+    window.location.replace('/public/auth.html');
 }
 
 // ── State ───────────────────────────────────────────────────────────
@@ -78,7 +78,7 @@ const moveToProjectBtn = document.getElementById('moveToProjectBtn');
 
 document.addEventListener('DOMContentLoaded', () => {
     const token = getAuthToken();
-    if (!token) { window.location.replace('/web/auth.html'); return; }
+    if (!token) { window.location.replace('/public/auth.html'); return; }
 
     initTheme();
 
