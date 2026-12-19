@@ -3,6 +3,7 @@ Google Gemini agent adapter.
 """
 
 from __future__ import annotations
+import asyncio
 from typing import Any
 
 import os, sys, io
@@ -20,6 +21,8 @@ finally:
 from agents.base_agent import BaseAgent
 from config.settings import get_settings
 
+_gemini_request_lock = asyncio.Lock()
+
 
 class GeminiAgent(BaseAgent):
     """Adapter for Google's Gemini models."""
@@ -30,8 +33,6 @@ class GeminiAgent(BaseAgent):
             name="Gemini",
             model=model or settings.gemini_model,
         )
-        genai.configure(api_key=settings.google_api_key)  # type: ignore[reportPrivateImportUsage]
-        self._model = GenerativeModel(self.model)
 
     async def _call_api(
         self,
@@ -42,25 +43,11 @@ class GeminiAgent(BaseAgent):
         api_key: str | None = None,
     ) -> str:
         """Call the Gemini API (multimodal)."""
+        user_api_key = self.require_api_key(api_key)
         generation_config = GenerationConfig(
             temperature=0.7,
             max_output_tokens=4096,
         )
-
-        # Use per-request configuration if api_key is provided
-        model_instance = self._model
-        if api_key:
-            from google import generativeai as per_request_genai
-            per_request_genai.configure(api_key=api_key)
-            model_instance = per_request_genai.GenerativeModel(
-                self.model,
-                system_instruction=system_prompt if system_prompt else None
-            )
-        elif system_prompt:
-            model_instance = GenerativeModel(
-                self.model,
-                system_instruction=system_prompt,
-            )
 
         content: list[Any] = [prompt]
         if image_base64:
@@ -84,10 +71,16 @@ class GeminiAgent(BaseAgent):
                 except UnicodeDecodeError:
                     content[0] = f"{prompt}\n\n[Attached binary file: {file_name}]"
 
-        response = await model_instance.generate_content_async(
-            content,
-            generation_config=generation_config,
-        )
+        async with _gemini_request_lock:
+            genai.configure(api_key=user_api_key)  # type: ignore[reportPrivateImportUsage]
+            model_instance = GenerativeModel(
+                self.model,
+                system_instruction=system_prompt if system_prompt else None,
+            )
+            response = await model_instance.generate_content_async(
+                content,
+                generation_config=generation_config,
+            )
 
         try:
             # Check if there's any text content
@@ -100,8 +93,3 @@ class GeminiAgent(BaseAgent):
             self._logger.error(f"[{self.name}] Error accessing response.text: {e}")
             return f"[Error: {str(e)}]"
 
-    def set_api_key(self, api_key: str) -> None:
-        """Update the Google Generative AI API key."""
-        from google import generativeai as genai
-        genai.configure(api_key=api_key)
-        self._model = GenerativeModel(self.model)

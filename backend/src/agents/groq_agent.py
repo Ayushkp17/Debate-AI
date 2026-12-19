@@ -20,11 +20,6 @@ class GroqAgent(BaseAgent):
             name="Groq",
             model=model or settings.groq_model,
         )
-        # Groq is OpenAI compatible
-        self._client = AsyncOpenAI(
-            api_key=settings.groq_api_key or "temporary-placeholder",
-            base_url="https://api.groq.com/openai/v1"
-        )
 
     async def _call_api(
         self,
@@ -67,13 +62,11 @@ class GroqAgent(BaseAgent):
         
         messages.append({"role": "user", "content": user_content})
 
-        # Use per-request client if api_key is provided, else fallback to initialized client
-        client = self._client
-        if api_key:
-            client = AsyncOpenAI(
-                api_key=api_key,
-                base_url="https://api.groq.com/openai/v1"
-            )
+        user_api_key = self.require_api_key(api_key)
+        client = AsyncOpenAI(
+            api_key=user_api_key,
+            base_url="https://api.groq.com/openai/v1"
+        )
         
         response = await client.chat.completions.create(
             model=self.model,
@@ -86,7 +79,4 @@ class GroqAgent(BaseAgent):
 
     def set_api_key(self, api_key: str) -> None:
         """Update the Groq API key."""
-        self._client = AsyncOpenAI(
-            api_key=api_key,
-            base_url="https://api.groq.com/openai/v1"
-        )
+        """This method is no longer used. API keys should be provided per request."""

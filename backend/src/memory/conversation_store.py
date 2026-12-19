@@ -25,7 +25,7 @@ class ConversationStore:
         encryption: EncryptionManager | None = None,
     ):
         settings = get_settings()
-        self.db_url = db_url or settings.database_url
+        self.db_url = db_url if db_url is not None else settings.database_url
         self._enc = encryption or get_encryption_manager()
         self._pool: asyncpg.Pool | None = None
 
@@ -33,6 +33,11 @@ class ConversationStore:
 
     async def initialize(self) -> None:
         """Create connection pool and tables if they don't exist."""
+        if not self.db_url.strip():
+            raise RuntimeError(
+                "DATABASE_URL is not configured. Set it in the repository-root .env "
+                "to your PostgreSQL connection string."
+            )
         self._pool = await asyncpg.create_pool(self.db_url, min_size=2, max_size=10)
 
         async with self._pool.acquire() as conn:

@@ -21,7 +21,6 @@ class ClaudeAgent(BaseAgent):
             name="Claude",
             model=model or settings.claude_model,
         )
-        self._client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
 
     async def _call_api(
         self,
@@ -80,10 +79,8 @@ class ClaudeAgent(BaseAgent):
                 except (UnicodeDecodeError, Exception):
                     user_content = f"{prompt}\n\n[Attached binary file: {file_name}]"
 
-        # Use per-request client if api_key is provided
-        client = self._client
-        if api_key:
-            client = anthropic.AsyncAnthropic(api_key=api_key)
+        user_api_key = self.require_api_key(api_key)
+        client = anthropic.AsyncAnthropic(api_key=user_api_key)
 
         response = await client.messages.create(
             model=self.model,
@@ -102,5 +99,4 @@ class ClaudeAgent(BaseAgent):
         return "\n".join(text_parts)
 
     def set_api_key(self, api_key: str) -> None:
-        """Update the Anthropic API key."""
-        self._client = anthropic.AsyncAnthropic(api_key=api_key)
+        """This method is no longer used. API keys should be provided per request."""

@@ -942,6 +942,11 @@ function appendAssistantMessage(content, debug) {
         if (debug.rounds_run) {
             items.push(`<div class="debug-item"><span class="debug-label">Rounds:</span> <span class="debug-value">${debug.rounds_run}</span></div>`);
         }
+        if (debug.agent_errors) {
+            Object.entries(debug.agent_errors).forEach(([agent, error]) => {
+                items.push(`<div class="debug-item"><span class="debug-label">${escapeHtml(agent)} error:</span> <span class="debug-value">${escapeHtml(error)}</span></div>`);
+            });
+        }
         if (debug.bug_report) {
             const hasBugs = debug.bug_report.has_bugs;
             const bugClass = hasBugs ? 'bug-found' : 'no-bugs';

@@ -51,7 +51,6 @@ class CodexAgent(BaseAgent):
             name="Codex",
             model=model or settings.codex_model,
         )
-        self._client = AsyncOpenAI(api_key=settings.openai_api_key)
 
     async def review(
         self,
@@ -125,10 +124,8 @@ class CodexAgent(BaseAgent):
                 except (UnicodeDecodeError, Exception):
                     user_content = f"{prompt}\n\n[Attached binary file: {file_name}]"
 
-        # Use per-request client if api_key is provided
-        client = self._client
-        if api_key:
-            client = AsyncOpenAI(api_key=api_key)
+        user_api_key = self.require_api_key(api_key)
+        client = AsyncOpenAI(api_key=user_api_key)
 
         response = await client.chat.completions.create(
             model=self.model,
@@ -143,8 +140,7 @@ class CodexAgent(BaseAgent):
         return response.choices[0].message.content or "{}"
 
     def set_api_key(self, api_key: str) -> None:
-        """Update the OpenAI API key."""
-        self._client = AsyncOpenAI(api_key=api_key)
+        """This method is no longer used. API keys should be provided per request."""
 
     async def review(
         self,
