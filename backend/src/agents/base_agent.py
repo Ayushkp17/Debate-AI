@@ -111,8 +111,8 @@ class BaseAgent(ABC):
                 err_msg = str(e)
                 # Check for permanent errors (Auth/Invalid Key/Quota)
                 is_permanent = any(x in err_msg.lower() for x in [
-                    "401", "400", "429", "unauthorized", "api key not valid", 
-                    "invalid_api_key", "quota", "limit exceeded"
+                    "400", "401", "404", "429", "unauthorized", "api key not valid",
+                    "invalid_api_key", "model_not_found", "quota", "limit exceeded"
                 ])
                 
                 self._logger.error(f"[{self.name}] Error on attempt {attempt}: {e} (Permanent={is_permanent})", exc_info=not is_permanent)
@@ -185,8 +185,14 @@ class BaseAgent(ABC):
         return "\n".join(parts)
 
     def set_api_key(self, api_key: str) -> None:
-        """Update the API key for this agent. Subclasses should override if needed."""
-        pass
+        """This method is no longer used. API keys should be provided per request."""
+
+    @staticmethod
+    def require_api_key(api_key: str | None) -> str:
+        """Require a key supplied for this request; never fall back to environment keys."""
+        if not api_key or not api_key.strip():
+            raise ValueError("A user-provided API key is required for this model.")
+        return api_key.strip()
 
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__} name={self.name!r} model={self.model!r}>"

@@ -13,7 +13,7 @@ from agents.chatgpt_agent import ChatGPTAgent
 from agents.claude_agent import ClaudeAgent
 from agents.codex_agent import CodexAgent
 from agents.groq_agent import GroqAgent
-from agents.base_agent import BaseAgent
+from agents.base_agent import AgentResponse, BaseAgent
 from core.debate_manager import DebateManager
 from memory.conversation_store import ConversationStore
 from memory.context_manager import ContextManager
@@ -21,6 +21,35 @@ from security.sanitizer import sanitize_input, sanitize_output
 from config.settings import get_settings
 
 logger = logging.getLogger(__name__)
+
+
+def _collect_agent_errors(
+    responses: list[AgentResponse], user_keys: dict[str, str]
+) -> dict[str, str]:
+    errors: dict[str, str] = {}
+    for response in responses:
+        if response.is_error and response.error:
+            message = response.error
+            for api_key in user_keys.values():
+                if api_key:
+                    message = message.replace(api_key, "[redacted]")
+            errors[response.agent_name] = message[:500]
+    return errors
+
+
+def _provider_failure_answer(
+    responses: list[AgentResponse], user_keys: dict[str, str]
+) -> tuple[str | None, dict[str, str]]:
+    errors = _collect_agent_errors(responses, user_keys)
+    if any(not response.is_error and response.content.strip() for response in responses):
+        return None, errors
+    if errors:
+        return "No provider returned an answer. See provider error details below.", errors
+    return (
+        "No provider returned an answer. Check that the selected provider key "
+        "is valid and try again.",
+        errors,
+    )
 
 
 class Orchestrator:
@@ -154,11 +183,16 @@ class Orchestrator:
                 user_keys=user_keys
             )
             answer = result["answer"]
+            responses: list[AgentResponse] = result["all_responses"]
+            failure_answer, agent_errors = _provider_failure_answer(responses, user_keys)
+            if failure_answer:
+                answer = failure_answer
             debug_info = {
                 "rounds_run": result["rounds_run"],
                 "agents_used": [a.name for a in active_agents] if active_agents else ["System Default (No User Keys)"],
                 "bug_report": asdict(result["bug_report"]) if result["bug_report"] else None,
                 "response_count": len(result["all_responses"]),
+                "agent_errors": agent_errors,
             }
         elif self._agents:
             # Fallback: single agent, no debate

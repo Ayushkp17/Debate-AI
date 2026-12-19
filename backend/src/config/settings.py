@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     claude_model: str = Field(default="claude-sonnet-4-20250514")
     codex_model: str = Field(default="gpt-4o")
     apifreellm_model: str = Field(default="apifreellm")
-    groq_model: str = Field(default="llama-3.3-70b-versatile")
+    groq_model: str = Field(default="openai/gpt-oss-120b")
 
     # ── Debate settings ──────────────────────────────────────────────
     debate_rounds: int = Field(default=2, ge=1, le=5)
